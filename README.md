@@ -105,26 +105,38 @@ editorial look. [`AGENTS.md`](AGENTS.md#ui-styling) describes it, with tokens to
 
 ### Dashboards for Boundary Cloud
 
-[`dashboards/agent.html`](dashboards/agent.html) follows the same look. When you write or
-restyle one, by hand or with a coding agent:
+[`dashboards/agent.html`](dashboards/agent.html) follows the same look. Boundary's
+[dashboard template](https://github.com/BoundaryML/boundary-dashboard-template) has the full
+rules; these are the ones that matter here. When you write or restyle one, by hand or with a
+coding agent:
 
-- **Put the tokens in the file.** A dashboard is one HTML file, and Boundary Cloud doesn't
-  supply any CSS variables. Paste the `:root` block from `AGENTS.md` at the top of its
-  `<style>`, and load Geist from Google Fonts. A `var(--x)` you didn't define renders as
-  nothing.
-- **Get data from `boundary.query(sql)`.** It returns `{ rows }`, one object per row, keyed by
-  column name. `boundary.openSpan(span_id)` opens a span in the trace viewer. Neither exists
-  when you open the file on its own, so preview it at `/dashboard` (see "Observe it").
+- **One file, no network.** A dashboard is a single HTML file (5 MiB at most), uploaded once
+  per project and shared by every environment. It can't load anything: no web fonts, no CDN
+  scripts. Fonts fall back through the stacks in `AGENTS.md`. No cookies, `localStorage` or
+  forms either, and set text with `textContent`, never `innerHTML`.
+- **Declare the tokens on `body`, not `:root`.** Boundary sets its own theme variables
+  (`--bg`, `--fg`, `--muted`, `--line`, `--accent`, `--font`, ...) on `<html>` and switches
+  them for dark mode. Paste the `AGENTS.md` block into a `body{...}` rule, so yours win and the
+  page stays light. A `var(--x)` you didn't define renders as nothing.
+- **Get data from `boundary.query(sql)`.** It resolves to `{ rows, columns, outcome }`, one
+  object per row, keyed by column name. It doesn't exist when you open the file on its own, so
+  preview it at `/dashboard` (see "Observe it").
+- **Keep every view custom.** Don't send people to Boundary's own trace viewer or query page
+  (`boundary.openSpan`, `boundary.openProcess`). This dashboard draws its own pages: the
+  overview, one chat (`#/chat/<id>`) and one turn with a step's details (`#/turn/<id>/<span>`).
+- **Route on `location.hash`.** Set it in a click handler and redraw on `hashchange`. Don't use
+  `<a href="#...">`: inside Boundary's frame it navigates the frame away.
 - **Hide the plumbing.** Every `spawn`, lambda included, is a `future` span, and a cancelled
-  one (a timeout's timer, our `run_code` watchdog) shows as an error in the trace viewer.
-  Show people your own functions (`span_name LIKE 'user.%'`) and HTTP requests
-  (`span_type = 'network_span'`), walk `parent_span_id` past everything else, and label each
-  row by what it is: model, code, tool, `GET`.
+  one (a timeout's timer, our `run_code` watchdog) shows as an error. Show people your own
+  functions (`span_name LIKE 'user.%'`) and HTTP requests (`span_type = 'network_span'`), walk
+  `parent_span_id` past everything else, and label each row by what it is: model, code, tool,
+  `GET`.
 - **Colour means something.** Grey bars and plain numbers by default. Green and red pills only
   for a status, one purple accent for the biggest or current thing.
 - **Tables:** small uppercase headers, no vertical lines, numbers right-aligned with
   `font-variant-numeric: tabular-nums`, times and ids in Geist Mono.
-- **Check the columns** with `baml cloud recordings schema` before you write a query.
+- **Check the columns** with `baml cloud recordings schema` before you write a query, and try
+  the query with `baml query --output-format json "<sql>"`.
 
 ## Known BAML issues this works around (toolchain 0.27.0)
 
