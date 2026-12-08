@@ -84,6 +84,14 @@ function route(req: baml.http.ServerRequest) -> baml.http.Response {
         "GET" if path == "/dashboard" => serve_dashboard(),
         "POST" if path == "/dashboard/query" => dashboard_query(req.body),
         "GET" if path == "/api/tools" => json_response(list_tools()),
+        "GET" if path == "/api/chats" => json_response(STORE.list()),
+        "GET" if path.starts_with("/api/chats/") => {
+            if let view: ChatView = chat_view(path.replace("/api/chats/", "")) {
+                json_response(view)
+            } else {
+                text_response(404, "no such chat")
+            }
+        },
         "DELETE" if path.starts_with("/api/tools/") => {
             Toolbox.load().delete(path.replace("/api/tools/", ""));
             json_response(list_tools())
