@@ -91,6 +91,8 @@ function route(req: baml.http.ServerRequest) -> baml.http.Response {
     match (req.method) {
         "GET" if path == "/" => serve_index(),
         "POST" if path == "/api/chat" => serve_chat(req),
+        "GET" if path == "/dashboard" => serve_dashboard(),
+        "POST" if path == "/dashboard/query" => dashboard_query(req.body),
         "GET" if path == "/api/tools" => json_response(list_tools()),
         "GET" if path == "/api/chats" => json_response(STORE.list()),
         "GET" if path == "/api/memory" => text_response(200, read_memory()),

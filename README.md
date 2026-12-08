@@ -71,6 +71,12 @@ baml query "SELECT span_name, status, duration / 1e6 AS ms FROM spans
 baml cloud dashboards create dashboards/agent.html --key agent --name "Agent activity"
 ```
 
+Preview the dashboard before you upload it: with `baml run main` running, open
+http://127.0.0.1:4321/dashboard. It answers the page's queries with `baml query`, so it shows
+the same data as the cloud. After an edit, upload it again with
+`baml cloud dashboards update <id> --file dashboards/agent.html` (`baml cloud dashboards list`
+shows the id).
+
 ## Layout
 
 | Path | What it holds |
@@ -89,12 +95,36 @@ baml cloud dashboards create dashboards/agent.html --key agent --name "Agent act
 | `baml_src/mail/mail.baml` | The fake mail API (`/mail/send`, `/mail/settings`); sent mail goes to `.data/outbox.jsonl` |
 | `web/index.html` | The whole UI, one file |
 | `dashboards/agent.html` | The Boundary Cloud dashboard |
+| `baml_src/server/dashboard.baml` | `/dashboard`: preview the dashboard locally with live data |
 
 ## Styling pages and dashboards
 
 The guide, the agent's chat UI, the examples and new dashboards all use one light,
 editorial look. [`AGENTS.md`](AGENTS.md#ui-styling) describes it, with tokens to paste. Open
 [`page/examples/dashboard.html`](page/examples/dashboard.html) to see a complete example.
+
+### Dashboards for Boundary Cloud
+
+[`dashboards/agent.html`](dashboards/agent.html) follows the same look. When you write or
+restyle one, by hand or with a coding agent:
+
+- **Put the tokens in the file.** A dashboard is one HTML file, and Boundary Cloud doesn't
+  supply any CSS variables. Paste the `:root` block from `AGENTS.md` at the top of its
+  `<style>`, and load Geist from Google Fonts. A `var(--x)` you didn't define renders as
+  nothing.
+- **Get data from `boundary.query(sql)`.** It returns `{ rows }`, one object per row, keyed by
+  column name. `boundary.openSpan(span_id)` opens a span in the trace viewer. Neither exists
+  when you open the file on its own, so preview it at `/dashboard` (see "Observe it").
+- **Hide the plumbing.** Every `spawn`, lambda included, is a `future` span, and a cancelled
+  one (a timeout's timer, our `run_code` watchdog) shows as an error in the trace viewer.
+  Show people your own functions (`span_name LIKE 'user.%'`) and HTTP requests
+  (`span_type = 'network_span'`), walk `parent_span_id` past everything else, and label each
+  row by what it is: model, code, tool, `GET`.
+- **Colour means something.** Grey bars and plain numbers by default. Green and red pills only
+  for a status, one purple accent for the biggest or current thing.
+- **Tables:** small uppercase headers, no vertical lines, numbers right-aligned with
+  `font-variant-numeric: tabular-nums`, times and ids in Geist Mono.
+- **Check the columns** with `baml cloud recordings schema` before you write a query.
 
 ## Known BAML issues this works around (toolchain 0.27.0)
 
