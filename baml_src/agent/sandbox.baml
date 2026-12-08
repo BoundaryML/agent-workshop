@@ -12,12 +12,12 @@ class CodeRejected {
     }
 }
 
-// Compiles and runs `source`, returning run()'s result as JSON.
+// Compiles and runs `source`, returning run()'s result as JSON. `tools` mounts as `tools.*`.
 // The directive records every call as a span: its source, result, and error.
 /// baml:$trace=trace.span
-function run_code(source: string) -> string {
+function run_code(source: string, tools: reflect.Package? = null) -> string {
     let files = { "run.baml": source };
-    let program = create_baml_program(files) catch (e) {
+    let program = create_baml_program(files, tools = tools) catch (e) {
         let c: reflect.errors.CompilationError => throw CodeRejected {
             reason: `compile error:\n${render_diagnostics(files, c)}`,
         },
@@ -78,4 +78,17 @@ test "run_code turns panics into errors" {
         CodeRejected => e.reason,
     };
     assert.contains(reason, "panic: IndexOutOfBounds")
+}
+
+test "run_code can call saved tools" {
+    let tools = create_baml_program({ "triple.baml": `
+        /// Triples a number.
+        function triple(n: int) -> int {
+            n * 3
+        }
+    ` });
+    assert.equal(
+        run_code("function run() -> int { tools.triple(14) }", tools = tools),
+        "42",
+    )
 }

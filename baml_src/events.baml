@@ -21,7 +21,8 @@ type UiEvent = Status
     | ToolCall
     | ToolResult
     | CodeStarted
-    | CodeFinished;
+    | CodeFinished
+    | ToolSaved;
 
 class ToolCall {
     kind: "tool_call",
@@ -49,4 +50,12 @@ class CodeFinished {
     id: string,
     ok: bool,
     output: string,
+}
+
+class ToolSaved {
+    kind: "tool_saved",
+    name: string,
+    signature: string,
+    description: string,
+    code: string,
 }
