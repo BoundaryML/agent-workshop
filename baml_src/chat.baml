@@ -1,26 +1,50 @@
 // One chat turn: load the conversation, append the user's message, run the agent, save.
 
-function respond(chat_id: string, message: string, emit: (UiEvent) -> void) -> void {
+function respond(
+    chat_id: string,
+    message: string,
+    approval: "approve" | "deny" | null,
+    emit: (UiEvent) -> void,
+) -> void {
     let chat = STORE.load_or_new(chat_id, message);
     // Save on every way out of this turn: reply, error, or panic.
     defer {
         STORE.save(chat);
     }
-    chat.turns.push(UserTurn {
-        kind: "user",
-        text: message,
-    });
+    //# A step paused for approval: this request's answer becomes its result
+    if let pending: PendingApproval = chat.pending {
+        chat.pending = null;
+        chat.turns.push(resolve_approval(pending, approval == "approve", emit));
+    }
+    if (message != "") {
+        chat.turns.push(UserTurn {
+            kind: "user",
+            text: message,
+        });
+    }
     //# Label everything this turn records with the chat id
     let turn = trace.context(distinct_id = chat_id, metadata = { "message": message });
-    run_agent(chat.turns, emit, $trace = turn.span(inputs = false));
+    chat.pending = run_agent(chat.turns, emit, $trace = turn.span(inputs = false));
 }
 
 function chat_view(id: string) -> ChatView? {
     if let chat: Conversation = STORE.load(id) {
+        let events = replay(chat.turns);
+        // A paused step shows as its approval request, not as code that never finished.
+        if let pending: PendingApproval = chat.pending {
+            events = events.slice(0, events.length() - 1);
+            events.push(ApprovalRequested {
+                kind: "approval",
+                id: pending.id,
+                why: pending.code.why,
+                code: pending.code.code,
+                tools: pending.tools,
+            });
+        }
         ChatView {
             id: chat.id,
             title: chat.title,
-            events: replay(chat.turns),
+            events: events,
         }
     } else {
         null

@@ -10,6 +10,7 @@ class ToolInfo {
     signature: string,
     description: string,
     origin: "builtin" | "agent",
+    needs_approval: bool,
 }
 
 // `clip(text: string, max: int) -> string`
@@ -28,13 +29,17 @@ function tool_info(f: reflect.AnyFunction, origin: "builtin" | "agent") -> ToolI
         signature: signature_line(sig),
         description: sig.docstring ?? "",
         origin: origin,
+        needs_approval: false,
     }
 }
 
 function list_tools() -> ToolInfo[] {
     let builtin = builtin_tools().map((f) -> { tool_info(f, "builtin") });
+    let approvals = Approvals.load();
     let learned = Toolbox.load().functions().map((f) -> {
-        tool_info(f, "agent")
+        let info = tool_info(f, "agent");
+        info.needs_approval = approvals.required(info.name);
+        info
     });
     builtin.concat(learned)
 }

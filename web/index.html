@@ -118,6 +118,19 @@
   .act { display: grid; grid-template-columns: 62px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
   .act time { color: var(--faint); font: 11px/1.6 var(--mono); }
   .act .k { font: 500 11px var(--mono); color: var(--accent); margin-right: 6px; }
+  .badge.ask { background: var(--yellow); color: var(--yellow-t); border-color: var(--yellow-b); }
+  .card.ask { border-color: var(--yellow-b); }
+  .card.ask .body { background: #FFFBEB; }
+  .choices { display: flex; gap: 8px; }
+  .choices button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 7px 16px; font-weight: 500; }
+  .choices .yes { background: var(--fg); border-color: var(--fg); color: #fff; }
+  .choices .yes:hover { background: var(--good); border-color: var(--good); }
+  .choices .no:hover { border-color: var(--bad); color: var(--bad); }
+  .choices button:disabled { opacity: .4; cursor: default; }
+  .msg.decision { font-size: 12.5px; padding: 6px 12px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
+  .ask-first { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); cursor: pointer; }
+  .ask-first input { accent-color: var(--yellow-t); }
+  .tool.gated { background: var(--yellow); border-color: var(--yellow-b); }
   @media (max-width: 1100px) { .app { grid-template-columns: 1fr; } aside, .right { display: none; } }
 </style>
 </head>
@@ -307,6 +320,40 @@ function render(ev) {
       activity("code", ev.why);
       break;
     }
+    case "approval": {
+      const d = el("details", "card ask");
+      d.open = true;
+      const s = el("summary");
+      s.appendChild(el("span", "badge ask", "needs approval"));
+      s.appendChild(el("span", "title", ev.why));
+      const state = el("span", "state", "waiting for you");
+      s.appendChild(state);
+      d.appendChild(s);
+      const body = el("div", "body");
+      body.appendChild(el("div", "label", "Calls"));
+      body.appendChild(el("div", "", ev.tools.map((t) => `tools.${t}`).join(", ")));
+      body.appendChild(el("div", "label", "BAML"));
+      body.appendChild(codeBlock(ev.code, "typescript"));
+      const choices = el("div", "choices");
+      const yes = el("button", "yes", "Approve");
+      const no = el("button", "no", "Deny");
+      const decide = (answer) => {
+        if (busy) return;
+        yes.disabled = no.disabled = true;
+        state.textContent = answer === "approve" ? "approved" : "denied";
+        state.className = `state ${answer === "approve" ? "ok" : "fail"}`;
+        send("", answer);
+      };
+      yes.onclick = () => decide("approve");
+      no.onclick = () => decide("deny");
+      choices.append(yes, no);
+      body.appendChild(choices);
+      d.appendChild(body);
+      $("log").appendChild(d);
+      setBusy(false, "waiting for approval");
+      activity("approval", ev.tools.join(", "));
+      break;
+    }
     case "tool_saved": {
       const d = el("details", "card");
       const s = el("summary");
@@ -335,19 +382,25 @@ function compactArgs(args) {
   return Object.entries(args).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ");
 }
 
-async function send(text) {
+// `approval` answers a step that is waiting for approval: "approve" or "deny".
+async function send(text, approval) {
   text = (text ?? $("input").value).trim();
-  if (!text || busy) return;
-  $("input").value = "";
-  autosize();
-  render({ kind: "user", text });
+  if ((!text && !approval) || busy) return;
+  if (text) {
+    $("input").value = "";
+    autosize();
+    render({ kind: "user", text });
+  } else {
+    clearEmpty();
+    $("log").appendChild(el("div", "msg user decision", approval === "approve" ? "Approved" : "Denied"));
+  }
   if ($("title").textContent === "New chat") $("title").textContent = text.slice(0, 60);
   setBusy(true, "sending");
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, message: text }),
+      body: JSON.stringify({ chat_id: chatId, message: text, approval: approval ?? null }),
     });
     if (!res.ok) throw new Error(await res.text());
     const reader = res.body.getReader();
@@ -392,7 +445,7 @@ async function loadTools() {
     return;
   }
   for (const t of tools) {
-    const card = el("div", `tool${t.name === freshTool ? " fresh" : ""}`);
+    const card = el("div", `tool${t.name === freshTool ? " fresh" : ""}${t.needs_approval ? " gated" : ""}`);
     const head = el("div", "head");
     head.appendChild(el("span", "name", t.name));
     head.appendChild(el("span", `tag ${t.origin}`, t.origin === "builtin" ? "built-in" : t.origin));
@@ -408,6 +461,22 @@ async function loadTools() {
     card.appendChild(head);
     card.appendChild(el("div", "sig", t.signature));
     if (t.description) card.appendChild(el("div", "desc", t.description));
+    if (t.origin === "agent") {
+      const label = el("label", "ask-first");
+      const box = el("input");
+      box.type = "checkbox";
+      box.checked = t.needs_approval;
+      box.onchange = async () => {
+        await fetch(`/api/tools/${encodeURIComponent(t.name)}/approval`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ required: box.checked }),
+        });
+        loadTools();
+      };
+      label.append(box, document.createTextNode("Ask me before it runs"));
+      card.appendChild(label);
+    }
     pane.appendChild(card);
   }
 }
