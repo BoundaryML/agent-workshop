@@ -99,6 +99,11 @@
   .tab:hover { color: var(--fg); }
   .tab.on { background: var(--fg); border-color: var(--fg); color: #fff; }
   .pane { flex: 1; overflow: auto; padding: 12px; display: none; }
+  .mail { border-top: 1px solid var(--line); padding: 12px 0 14px; background: var(--panel); }
+  .switch { display: flex; gap: 8px; align-items: center; padding: 6px 18px 2px; font-size: 13px; color: var(--fg); cursor: pointer; }
+  .switch input { accent-color: var(--yellow-t); }
+  .mail.strict { background: var(--yellow); border-top-color: var(--yellow-b); }
+  .mail.strict .hint { color: var(--yellow-t); }
   .pane.on { display: block; }
   .tool { border: 1.4px solid var(--node); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--bg); box-shadow: var(--shadow); }
   .tool .head { display: flex; align-items: center; gap: 8px; }
@@ -146,6 +151,11 @@
     </div>
     <div class="pane on" id="pane-tools"></div>
     <div class="pane" id="pane-activity"></div>
+    <div class="mail" id="mail">
+      <div class="section">Mail server</div>
+      <label class="switch"><input type="checkbox" id="mail-ua"> Require a User-Agent header</label>
+      <div class="hint" id="mail-note"></div>
+    </div>
   </div>
 </div>
 
@@ -455,9 +465,28 @@ for (const tab of document.querySelectorAll(".tab")) {
   };
 }
 
+// The fake mail API's one setting. Turning it on breaks tools that send no User-Agent.
+async function loadMail() {
+  const s = await getJson("/mail/settings");
+  $("mail-ua").checked = s.require_user_agent;
+  $("mail").classList.toggle("strict", s.require_user_agent);
+  $("mail-note").textContent = s.require_user_agent
+    ? "POST /mail/send now rejects requests without a User-Agent."
+    : "POST /mail/send accepts any request.";
+}
+$("mail-ua").onchange = async (e) => {
+  await fetch("/mail/settings", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ require_user_agent: e.target.checked }),
+  });
+  loadMail();
+};
+
 showEmpty();
 loadChats();
 loadTools();
+loadMail();
 </script>
 </body>
 </html>
