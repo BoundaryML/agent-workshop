@@ -1,5 +1,11 @@
 // What the server streams to the UI. Each event is one JSON object with a `kind`.
 
+// Only in replays of saved chats; live, the browser draws the user's own message.
+class UserMessage {
+    kind: "user",
+    text: string,
+}
+
 class Status {
     kind: "status",
     text: string,
@@ -15,7 +21,8 @@ class Failure {
     message: string,
 }
 
-type UiEvent = Status
+type UiEvent = UserMessage
+    | Status
     | AssistantReply
     | Failure
     | ToolCall
