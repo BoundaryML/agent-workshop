@@ -78,6 +78,10 @@ function route(req: baml.http.ServerRequest) -> baml.http.Response {
         "GET" if path == "/" => serve_index(),
         "POST" if path == "/api/chat" => serve_chat(req),
         "GET" if path == "/api/tools" => json_response(list_tools()),
+        "DELETE" if path.starts_with("/api/tools/") => {
+            Toolbox.load().delete(path.replace("/api/tools/", ""));
+            json_response(list_tools())
+        },
         _ => text_response(404, `no route for ${req.method} ${path}`),
     }
 }
