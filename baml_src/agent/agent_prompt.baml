@@ -81,6 +81,8 @@ function NextStep(history: Turn[], api: string) -> Step {
           plus any classes or helpers it needs. Inside a tool, call built-ins as host.<fn>
           and other saved tools by their bare name. Saved tools persist across chats and
           restarts. After saving, call it from run_code as tools.<name>(...) to try it.
+          If a saved tool fails because an API changed, read the error, save a fixed version
+          with create_tool under the same name, then retry what the user asked.
         reply: answer the user in GitHub-flavored Markdown. Link sources by title.
 
         Use code for facts instead of answering from memory. Your code can call:
