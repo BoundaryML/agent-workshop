@@ -11,6 +11,7 @@ The step-by-step guide is in [`page/`](page/README.md).
 brew install baml                  # or follow boundaryml.com/quickstart
 claude                             # log in to Claude Code once (or use an API key, see below)
 baml cloud auth login              # Boundary Cloud: free, no credit card
+baml agent install                 # the BAML skill, so your coding agent writes current BAML
 ```
 
 The model is one constant in `baml_src/clients.baml`. It defaults to your local Claude Code
@@ -20,6 +21,7 @@ Point `[boundary].project` in `baml.toml` at your own Boundary Cloud project:
 
 ```sh
 baml cloud projects create agent-workshop --org <your-org>
+baml cloud projects list --org <your-org>   # check the name: it may get a suffix, like agent-workshop-1
 ```
 
 ## Run
@@ -39,15 +41,17 @@ Each step is a git tag. `git checkout step-5-code-mode` to catch up.
 | `step-2-ai-functions` | Clients, AI functions, structured output (`demos/ai_functions.baml`). |
 | `step-3-tools` | One built-in tool, `http_request`. `tools: [...]` turns an AI function into an agent. |
 | `step-4-agent-loop` | Our own while loop. The model picks an action from a union type. |
-| `step-5-code-mode` | The model writes BAML; `create_baml_program` compiles it against our functions. |
-| `step-6-observability` | Spans, `baml query`, and a Boundary Cloud dashboard (`dashboards/agent.html`). |
-| `step-7-dynamic-tools` | The agent saves tools to `agent_tools/`, lists them with reflection, and reuses them. |
-| `step-8-persistence` | Chats saved to `.data/chats/`, reopened after a restart. |
-| `step-9-self-repair` | A fake mail API with a switch that breaks saved tools; the agent repairs them. |
-| `step-10-approvals` | Tools marked "Ask me before it runs" pause the loop. The step is saved with the chat; the next request approves or denies it. |
-| `step-11-memory` | The agent keeps a `MEMORY.md` of how you like to be talked to, rewritten by an `update_memory` action and read on every step. |
-| `step-12-secrets` | API keys the model never sees: code asks for `host.secret("NAME")`, a missing key pauses the run for a password box, values are redacted from every result, and a rejected key can be replaced from the Secrets tab or by the agent with `host.request_secret("NAME")`. |
-| `step-13-search` | Built-in `host.search(query)` and `host.describe(target)`: the agent looks up saved tools, built-ins, the server's own HTTP APIs (like the fake mail API), and `baml.*` docs. Saved tools are listed one line each in the prompt. |
+| `step-5-code-mode` | The model writes BAML; `create_baml_program` compiles it against our functions. A watchdog cancels code that runs longer than 30 seconds. |
+| `step-6-observability` | Spans labeled with the chat, queried with `baml query`. |
+| `step-7-dynamic-tools` | The agent saves tools to `agent_tools/`, lists them with reflection, and reuses them. A fake mail API (`/mail/send`) to play with. |
+| `step-8-search` | Built-in `host.search(query)` and `host.describe(target)`: the agent looks up saved tools, built-ins, the server's own HTTP APIs (like the mail API), and `baml.*` docs. Saved tools are listed one line each in the prompt. |
+| `step-9-dashboard` | A Boundary Cloud dashboard of our own (`dashboards/agent.html`): chats, turns, and a trace page that hides the plumbing. Preview it at `/dashboard`. |
+| `step-10-persistence` | Chats saved to `.data/chats/`, reopened after a restart and replayed through the same UI events. |
+| `step-11-self-repair` | A switch makes the mail API require a `User-Agent` header; the saved tool breaks and the agent repairs it. |
+| `step-12-approvals` | Tools marked "Ask me before it runs" pause the loop. The step is saved with the chat; the next request approves or denies it. |
+| `step-13-secrets` | API keys the model never sees: code asks for `host.secret("NAME")`, a missing key pauses the run for a password box, values are redacted from every result, and a rejected key can be replaced from the Secrets tab or by the agent with `host.request_secret("NAME")`. |
+| `step-14-memory` | The agent keeps a `MEMORY.md` of how you like to be talked to, rewritten by an `update_memory` action and read on every step. |
+| `step-15-users` | Each turn's trace context says who sent it (`distinct_id`) and carries tags (`chat`, `turn`, `message`). The dashboard adds a funnel, a users table and a page per user. |
 
 ## Try it
 
@@ -55,14 +59,15 @@ Each step is a git tag. `git checkout step-5-code-mode` to catch up.
 - Compare pikachu and charizard.
 - Save a tool that gets the top Hacker News stories, then one that looks up a pokemon.
 - Make yourself a tool that gets the current weather for any city (open-meteo, no key needed).
-- Save a tool named send_email(to, subject, body) that POSTs JSON to http://127.0.0.1:4321/mail/send, then email team@example.com today's top HN story.
+- Ask it to email someone, without saying how. It finds the mail API with `host.search` / `host.describe`.
+- Ask "What does baml.fs let you do?" It answers from `host.describe("baml.fs")`.
+- Save a tool named send_email(to, subject, body) that sends through the mail API, then email team@example.com today's top HN story.
 - Turn on "Require a User-Agent header" in the sidebar (or `curl -X PUT localhost:4321/mail/settings -d '{"require_user_agent": true}'`), then ask it to send another email. The tool fails, and the agent fixes it.
 - Tick "Ask me before it runs" on `send_email` in the Tools panel, and ask for an email again.
-- Ask it to email someone, without saying how. It finds the mail API with `host.search` / `host.describe`.
-- Tell it "from now on, talk to me concisely", open a new chat, and ask anything. Check the Memory tab, or `MEMORY.md`.
 - Ask "can we add a tool to search the Exa API?" and paste your key into the card when it asks. The Secrets tab shows the name; the value stays in `.data/secrets.json`.
-- Add a tool that searches the web with Exa (set `EXA_API_KEY` before `baml run main`).
+- Tell it "from now on, talk to me concisely", open a new chat, and ask anything. Check the Memory tab, or `MEMORY.md`.
 - Add a tool that looks up a Rust crate on crates.io, then compare serde and tokio.
+- Open `http://127.0.0.1:4321/?user=ana` and `?user=ben` in two tabs and chat as both. Then open `/dashboard` for the funnel and the users table.
 
 ## Observe it
 
@@ -126,7 +131,8 @@ coding agent:
   preview it at `/dashboard` (see "Observe it").
 - **Keep every view custom.** Don't send people to Boundary's own trace viewer or query page
   (`boundary.openSpan`, `boundary.openProcess`). This dashboard draws its own pages: the
-  overview, one chat (`#/chat/<id>`) and one turn with a step's details (`#/turn/<id>/<span>`).
+  overview, one chat (`#/chat/<id>`), one user (`#/user/<id>`, from step 15) and one turn with
+  a step's details (`#/turn/<id>/<span>`).
 - **Route on `location.hash`.** Set it in a click handler and redraw on `hashchange`. Don't use
   `<a href="#...">`: inside Boundary's frame it navigates the frame away.
 - **Hide the plumbing.** Every `spawn`, lambda included, is a `future` span, and a cancelled

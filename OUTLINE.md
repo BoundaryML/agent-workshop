@@ -205,8 +205,19 @@
 23. **Adding memory**
     1. Sometimes you want the agent to remember thngs like ‘please talk to me concisely’ or ‘can you speak in a very bubbly tone’ or ‘talk to me like gen alpha texts’
     2. Lets build a [MEMORY.md](http://MEMORY.md) file the agent can update as we talk to it.
-24. **Lets do a `baml codequality` pass.**
+24. **Track users: who is using the agent, and how far do they get?**
+    1. **Problem:** the dashboard counts chats and turns, but not people. 40 turns could be one person stuck, or 40 people who asked once.
+    2. The browser keeps a user id in localStorage (`?user=ana` in the URL plays another user) and sends it with each message
+    3. **The trace context API** (mini guide)
+       1. `trace.context(distinct_id = user, metadata = {...})`: distinct_id is who, metadata is tags
+       2. It reaches every span under the call: functions, spawned tasks, HTTP requests, even from the model's code
+       3. Patches nest: inner tags add to outer ones, `null` removes one. `trace.current_context()` reads it.
+    4. distinct_id was the chat in step 6. Now it's the user, and the chat becomes a tag (`chat`, `turn`, `message`)
+    5. **Query it:** `GROUP BY context_distinct_id`, read tags with `context_metadata['chat']`
+    6. **Dashboard:** a funnel (asked, agent ran code, sent an email, started a 2nd chat), a users table, a page per user with tokens
+    7. Privacy: an opaque id, not an email; no secrets in tags
+25. **Lets do a `baml codequality` pass.**
     1. first commit
     2. then have claude run that, and improve the quality.
     3. We can check the diff when we are back.
-25. **Now lets add the ability to paste images**
+26. **Now lets add the ability to paste images**

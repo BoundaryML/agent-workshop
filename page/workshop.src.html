@@ -358,6 +358,23 @@ ol.steps>li{margin:10px 0}
 .wf-bar{position:absolute;top:2px;bottom:2px;left:var(--l);width:0;border-radius:5px;border:1.4px solid var(--lime-b);background:var(--lime);transition:width .7s cubic-bezier(.22,1,.36,1)}
 .wf-bar.code{border-color:var(--blue-b);background:var(--blue)}
 .wf.done .wf-bar,.wf .wf-bar.seen{width:var(--w)}
+/* 15: the trace context on each span, and the funnel */
+.ctx{display:grid;gap:8px;font:12.5px/1.3 var(--mono)}
+.ctx-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-left:calc(var(--d) * 26px);transition:opacity .4s}
+.ctx-row .n{background:var(--bg);border:1.4px solid var(--node);border-radius:8px;padding:5px 10px;color:var(--ink);margin-right:4px;overflow-wrap:anywhere}
+.ctx-row .n.http{color:var(--muted)}
+.tagp{font:500 11px/18px var(--mono);padding:0 8px;border-radius:999px;border:1px solid var(--rule);background:var(--raised);color:var(--muted);white-space:nowrap}
+.tagp.u{border-color:var(--blue-b);background:var(--blue);color:var(--blue-t)}
+.ctx.run .ctx-row:not(.seen){opacity:0}
+.fnl{display:grid;gap:10px}
+.fnl-row{display:grid;grid-template-columns:190px minmax(0,1fr) 72px;gap:14px;align-items:center;font-size:14px;color:var(--ink)}
+.fnl-track{position:relative;height:24px;border-left:1px solid var(--rule)}
+.fnl-bar{position:absolute;top:2px;bottom:2px;left:0;width:0;border-radius:5px;border:1.4px solid var(--node);background:var(--bg);transition:width .7s cubic-bezier(.22,1,.36,1)}
+.fnl-bar.first{border-color:var(--blue-b);background:var(--blue)}
+.fnl.done .fnl-bar,.fnl .fnl-bar.seen{width:var(--w)}
+.fnl-row .pct{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.fnl-row .pct b{color:var(--ink);font-weight:500;margin-right:4px}
+@media (max-width:640px){.fnl-row{grid-template-columns:120px minmax(0,1fr) 64px;font-size:13px}}
 .wf-axis{display:grid;grid-template-columns:120px minmax(0,1fr) 64px;gap:12px;font:11.5px var(--sans);color:var(--faint)}
 .wf-axis span:nth-child(2){display:flex;justify-content:space-between}
 /* two panels side by side */
@@ -436,7 +453,7 @@ th,td{padding:6px 8px 6px 0}
 <p class="lede">Let's build a chat agent that writes its own code, runs it, and keeps the useful bits as tools for next time. It's all one BAML program: the UI server, the agent loop, the compiler for the model's code, and the storage for tools and chats.</p>
 <ul class="facts">
   <li><b>Time</b>About 3 hours</li>
-  <li><b>Steps</b>14 git tags, <code>step-1-ui</code> to <code>step-14-memory</code></li>
+  <li><b>Steps</b>15 git tags, <code>step-1-ui</code> to <code>step-15-users</code></li>
   <li><b>Toolchain</b>BAML 0.27.0</li>
   <li><b>Built-in tools</b>One: <code>http_request</code></li>
 </ul>
@@ -476,7 +493,7 @@ th,td{padding:6px 8px 6px 0}
     <div class="row"><div class="box" data-k="reflection" data-s="7"><span class="tag">7</span><b>reflection</b><small>signatures for UI and prompt</small></div><div class="box" data-k="chats" data-s="10"><span class="tag">10</span><b>chat store</b><small>one JSON file per chat</small></div></div>
     <div class="row"><div class="box" data-k="mail" data-s="7"><span class="tag">7</span><b>mail API</b><small>/mail/send, a switch</small></div><div class="box" data-k="search" data-s="8"><span class="tag">8</span><b>search</b><small>look tools up, not list them</small></div></div>
     <div class="row"><div class="box" data-k="approvals" data-s="12"><span class="tag">12</span><b>approvals</b><small>pause, save, resume</small></div><div class="box" data-k="memory" data-s="14"><span class="tag">14</span><b>memory</b><small>MEMORY.md, every prompt</small></div></div>
-    <div class="row"><div class="box" data-k="secrets" data-s="13"><span class="tag">13</span><b>secrets</b><small>names to the model, values on disk</small></div></div>
+    <div class="row"><div class="box" data-k="secrets" data-s="13"><span class="tag">13</span><b>secrets</b><small>names to the model, values on disk</small></div><div class="box" data-k="users" data-s="15"><span class="tag">15</span><b>user tags</b><small>trace.context: who, which chat</small></div></div>
   </div>
   <div class="links"><div class="link" data-s="2"><span>prompt</span></div><div class="link" data-s="3"><span>HTTP</span></div><div class="link" data-s="6"><span>spans</span></div></div>
   <div class="col"><div class="box" data-k="model" data-s="2"><span class="tag">2</span><b>model</b><small>Claude Code or an API</small></div><div class="box" data-k="apis" data-s="3"><span class="tag">3</span><b>public APIs</b><small>Hacker News, PokeAPI</small></div><div class="box" data-k="cloud" data-s="6"><span class="tag">6</span><b>Boundary Cloud</b><small>traces, queries, dashboard (9)</small></div></div>
@@ -504,6 +521,7 @@ th,td{padding:6px 8px 6px 0}
 <tr><td><code>step-12-approvals</code></td><td>Ask before risky tools run</td><td>Pausing a loop by saving it</td></tr>
 <tr><td><code>step-13-secrets</code></td><td>API keys the model never sees</td><td><code>baml.regex</code> captures, <code>baml.fs.chmod</code></td></tr>
 <tr><td><code>step-14-memory</code></td><td>A <code>MEMORY.md</code> the agent keeps</td><td>A new union member, <code>baml.fs</code></td></tr>
+<tr><td><code>step-15-users</code></td><td>Users, tags and a funnel</td><td><code>trace.context</code>, <code>context_metadata</code></td></tr>
 </tbody></table></div>
 
 <h3 id="before-you-begin"><span class="num">1.2</span>Before you begin</h3>
@@ -2509,10 +2527,175 @@ ${if (memory.trim() == "") { "(empty)" } else { memory }}
 
 <figure class="grow" data-from="14" data-upto="14" data-hot="loop model"><div class="diagram"></div><figcaption>The system after section 14. <code>MEMORY.md</code> goes into every prompt, and the agent rewrites it when you tell it something to keep.</figcaption></figure>
 
-<h2 id="summary"><span class="num">15</span>Summary</h2>
-<h3 id="architecture"><span class="num">15.1</span>What we built</h3>
-<p>One BAML program. It starts with one HTTP tool, writes code to answer questions, keeps the code worth keeping as tools, looks up what it can call, fixes its tools when they break, asks before it does anything risky, uses API keys without ever seeing them, and remembers how you like to be talked to.</p>
-<figure class="grow" data-from="15" data-upto="14" data-hot=""><div class="diagram"></div><figcaption>Everything we built, step by step: the loop, tools, code mode, traces, the tool registry, search, the dashboard, saved chats, self-repair, approvals, secrets and memory. All of it runs in one <code>baml run main</code>.</figcaption></figure>
+<h2 id="users"><span class="num">15</span>Track users</h2>
+<h3 id="users-why"><span class="num">15.1</span>Who is using it?</h3>
+<p>Check out <code>step-15-users</code>. The dashboard counts chats, turns and code runs.</p>
+<div class="call problem"><b>The problem</b><p>It can't tell people apart. Forty turns could be one person stuck in a loop, or forty people who each asked once. We can't see who gets something out of the agent, how far people get, or who comes back.</p></div>
+<p>The fix is already in the tracing API: the <b>trace context</b>. In section 6 we used it to label each turn with its chat. Now it says who sent the turn, and it carries tags we can group by.</p>
+
+<h3 id="users-api"><span class="num">15.2</span>The trace context, in brief</h3>
+<p>A trace context has two parts:</p>
+<ul>
+  <li><b><code>distinct_id</code></b> is who. One string per user, like the id in a product analytics tool.</li>
+  <li><b><code>metadata</code></b> is tags: a map of strings, ints, floats or bools.</li>
+</ul>
+<p>Make one with <code>trace.context(...)</code> and pass it to a call with <code>$trace</code>. Every span recorded inside that call gets it: functions, spawned tasks, and HTTP requests, including the ones the model's compiled program makes.</p>
+<x-code file="example">
+let ctx = trace.context(distinct_id = "ana", metadata = { "chat": "ana-1", "turn": 2 });
+run_agent(history, emit, $trace = ctx);
+</x-code>
+<div class="scroll"><table>
+<thead><tr><th>API</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>trace.context(distinct_id?, metadata?)</code></td><td>Returns a <code>trace.Options</code>: a patch for one call and everything under it.</td></tr>
+<tr><td><code>options.span(inputs = false)</code></td><td>Also records the call as a span of its own. Options compose, so <code>ctx.span(...)</code> keeps the context.</td></tr>
+<tr><td><code>options.context(...)</code></td><td>Adds a context patch to options you already have, like <code>trace.span().context(...)</code>.</td></tr>
+<tr><td><code>"key": null</code> in <code>metadata</code></td><td>Removes that tag for the call and everything under it.</td></tr>
+<tr><td><code>trace.current_context()</code></td><td>Reads the context in force here, as <code>trace.Context { distinct_id, metadata }</code>. Works with tracing off.</td></tr>
+</tbody></table></div>
+<p>Contexts nest. An inner patch adds its tags on top of the outer ones, and a <code>null</code> removes one. A spawned task inherits the context of the code that spawned it. We checked with <code>trace.current_context()</code>:</p>
+<x-code file="baml_src/main.baml (a scratch project)" hl="5">
+function inner() -> trace.Context { trace.current_context() }
+
+function middle() -> trace.Context {
+    // A smaller scope: add one tag, drop another.
+    inner($trace = trace.context(metadata = { "step": "mail", "message": null }))
+}
+
+function main() -> void {
+    let turn = trace.context(distinct_id = "ana", metadata = { "chat": "c1", "turn": 2, "message": "hi" });
+    log.info(`outer: ${baml.json.stringify((() -> { trace.current_context() })($trace = turn))}`);
+    log.info(`nested: ${baml.json.stringify(middle($trace = turn))}`);
+}
+</x-code>
+<x-term title="scratch">
+$ baml run main
+[INFO] outer: {"distinct_id":"ana","metadata":{"baml.ctx.baml_version":"0.27.0","chat":"c1","message":"hi","turn":2}}
+[INFO] nested: {"distinct_id":"ana","metadata":{"baml.ctx.baml_version":"0.27.0","chat":"c1","step":"mail","turn":2}}
+</x-term>
+<p>BAML adds <code>baml.ctx.baml_version</code> itself. In the <code>spans</code> table the context is two columns: <code>context_distinct_id</code>, a string, and <code>context_metadata</code>, where <code>context_metadata['chat']</code> reads one tag.</p>
+
+<h3 id="users-tag"><span class="num">15.3</span>Tag each turn</h3>
+<p>The browser picks an id once and keeps it in <code>localStorage</code>. You can rename yourself under <b>New chat</b>, or add <code>?user=ana</code> to the URL to play another user in a second tab:</p>
+<x-code lang="js" file="web/index.html (excerpt)" hl="4,8">
+// Who is chatting. Each turn's trace is labelled with it. ?user=ana in the URL picks a
+// name for this tab only, so two tabs can play two users.
+const urlUser = new URLSearchParams(location.search).get("user");
+let user = urlUser || localStorage.getItem(USER_KEY) || `guest-${newId().slice(0, 4)}`;
+if (!urlUser) localStorage.setItem(USER_KEY, user);
+
+// ...and every chat request sends it
+body: JSON.stringify({ chat_id: chatId, user, message: text, approval: approval ?? null }),
+</x-code>
+<p>The server reads it from the request. Pages from earlier steps send none, so it's optional:</p>
+<x-code file="baml_src/server/server.baml (excerpt)" hl="4">
+class ChatRequest {
+    chat_id: string,
+    // Who is chatting: the browser keeps an id in localStorage. Older pages send none.
+    user: string?,
+    message: string,
+    approval: "approve" | "deny" | null,
+}
+</x-code>
+<p>Then the turn's context changes. In section 6, <code>distinct_id</code> was the chat, because we had no users. Now it's the user, and the chat becomes a tag, next to the turn number and the message:</p>
+<x-code file="baml_src/chat.baml" hl="2-7">
+//# Label everything this turn records: who sent it (distinct_id) and tags (metadata)
+let turn = trace.context(distinct_id = user, metadata = {
+    "chat": chat_id,
+    "turn": chat.turns.filter((t) -> { t is UserTurn }).length(),
+    "message": message,
+});
+chat.pending = run_agent(chat.turns, emit, $trace = turn.span(inputs = false));
+</x-code>
+<p>That's the whole change on the BAML side. Here is one of ben's turns from a real run. Every span under the turn carries the same user and tags:</p>
+<figure>
+<div class="diagram">
+<div class="ctx" id="ctx">
+  <div class="ctx-row" style="--d:0"><span class="n">user.run_agent</span><span class="tagp u">ben</span><span class="tagp">chat ben-1</span><span class="tagp">turn 1</span></div>
+  <div class="ctx-row" style="--d:1"><span class="n">user.NextStep</span><span class="tagp u">ben</span><span class="tagp">chat ben-1</span><span class="tagp">turn 1</span></div>
+  <div class="ctx-row" style="--d:1"><span class="n">user.run_code</span><span class="tagp u">ben</span><span class="tagp">chat ben-1</span><span class="tagp">turn 1</span></div>
+  <div class="ctx-row" style="--d:2"><span class="n http">GET /v0/topstories.json</span><span class="tagp u">ben</span><span class="tagp">chat ben-1</span><span class="tagp">turn 1</span></div>
+  <div class="ctx-row" style="--d:2"><span class="n http">GET /v0/item/50805617.json</span><span class="tagp u">ben</span><span class="tagp">chat ben-1</span><span class="tagp">turn 1</span></div>
+  <div class="ctx-row" style="--d:1"><span class="n">user.NextStep</span><span class="tagp u">ben</span><span class="tagp">chat ben-1</span><span class="tagp">turn 1</span></div>
+</div>
+<div class="dbar"><button type="button" class="btn" data-play="ctx">Play again</button></div>
+</div>
+<figcaption>Spans from one real turn, read back with <code>baml query</code> (two of the three item requests left out). The user is blue, tags are grey. The two GETs go to the Hacker News API from the program the model wrote, and they are tagged too.</figcaption>
+</figure>
+
+<h3 id="users-query"><span class="num">15.4</span>Query by user</h3>
+<p>Now <code>context_distinct_id</code> is a user, so <code>GROUP BY</code> gives per-user numbers. A tag is a value, not text: <code>CAST</code> it to compare or count it. Three users from the same real run:</p>
+<x-term title="step-15-users">
+$ baml query "SELECT context_distinct_id AS user, count(DISTINCT CAST(context_metadata['chat'] AS VARCHAR)) AS chats, sum(CASE WHEN span_name = 'user.run_agent' THEN 1 ELSE 0 END) AS turns, sum(CASE WHEN span_name = 'user.run_code' THEN 1 ELSE 0 END) AS code_runs FROM spans WHERE CAST(context_metadata['chat'] AS VARCHAR) IS NOT NULL GROUP BY 1 ORDER BY turns DESC"
+3 row(s)
+user  chats  turns  code_runs
+ben       1      2          3
+ana       2      2          4
+cleo      1      1          0
+</x-term>
+<p>ana and ben both asked twice, but ana came back in a new chat, and ben kept going in one. cleo only said hi.</p>
+
+<h3 id="users-funnel"><span class="num">15.5</span>A funnel on the dashboard</h3>
+<p>A funnel counts how many users reach each step, in order. Ours has four steps: they asked something, the agent ran code for them, an email went out, and they came back for a second chat. The query works out each user's steps first, then counts users who reached a step <em>and</em> every step before it:</p>
+<x-code lang="js" file="dashboards/agent.html" hl="4-6,10-11">
+funnel: `
+  WITH u AS (
+    SELECT context_distinct_id AS user,
+      count(DISTINCT CASE WHEN span_name = 'user.run_agent' THEN ${chatOf()} END) AS chats,
+      max(CASE WHEN span_name = 'user.run_code' AND status = 'return' THEN 1 ELSE 0 END) AS ran_code,
+      max(CASE WHEN ${MAILED} THEN 1 ELSE 0 END) AS mailed
+    FROM spans WHERE ${TAGGED}
+    GROUP BY 1)
+  SELECT count(*) AS asked, sum(ran_code) AS ran_code, sum(ran_code * mailed) AS mailed,
+    sum(CASE WHEN chats > 1 THEN ran_code * mailed ELSE 0 END) AS came_back
+  FROM u`,
+</x-code>
+<p>"An email went out" is a span too: the HTTP request to the fake mail API, with a 200 in its response.</p>
+<figure>
+<div class="diagram">
+<div class="fnl" id="funnel">
+  <div class="fnl-row"><span>Asked something</span><div class="fnl-track"><i class="fnl-bar first" style="--w:100%"></i></div><span class="pct"><b>3</b> 100%</span></div>
+  <div class="fnl-row"><span>Agent ran code</span><div class="fnl-track"><i class="fnl-bar" style="--w:66.7%"></i></div><span class="pct"><b>2</b> 67%</span></div>
+  <div class="fnl-row"><span>Sent an email</span><div class="fnl-track"><i class="fnl-bar" style="--w:66.7%"></i></div><span class="pct"><b>2</b> 67%</span></div>
+  <div class="fnl-row"><span>Started a 2nd chat</span><div class="fnl-track"><i class="fnl-bar" style="--w:33.3%"></i></div><span class="pct"><b>1</b> 33%</span></div>
+</div>
+<div class="dbar"><button type="button" class="btn" data-play="funnel">Play again</button></div>
+</div>
+<figcaption>The dashboard's funnel for the three users above. cleo dropped off at the first step, and only ana came back.</figcaption>
+</figure>
+<p>Next to it, a <b>Users</b> table: chats, turns, code runs and emails per user. Click a user for their own page, <code>#/user/&lt;id&gt;</code>, with their turns and what they cost. A turn's <code>total_usage</code> holds its model tokens. Most of the input comes from the prompt cache, so the page adds <code>cache_read_tokens</code> in: ana's two turns used 22,338 tokens, 93% of them from the cache.</p>
+<p>Older recordings have the chat in <code>distinct_id</code> and no <code>chat</code> tag. One helper reads both, so earlier chats stay on the dashboard:</p>
+<x-code lang="js" file="dashboards/agent.html">
+// Which chat a span belongs to. From step 15 on, distinct_id is the user and the chat is a
+// tag in the metadata; earlier recordings put the chat in distinct_id.
+const chatOf = (t) => {
+  const p = t ? `${t}.` : "";
+  return `coalesce(CAST(${p}context_metadata['chat'] AS VARCHAR), ${p}context_distinct_id)`;
+};
+</x-code>
+<x-term title="step-15-users">
+$ baml cloud dashboards update <dashboard-id> --file dashboards/agent.html
+</x-term>
+
+<h3 id="users-try"><span class="num">15.6</span>Try it</h3>
+<ol class="steps">
+  <li>Run <code>baml run main</code>. Open <code>http://127.0.0.1:4321/?user=ana</code> in one tab and <code>?user=ben</code> in another.</li>
+  <li>Chat as both. Ask one of them to send an email, and start a second chat as the other.</li>
+  <li>Open <code>/dashboard</code>. Check the <b>Users</b> tile, the <b>Funnel</b> and the <b>Users</b> table. Click a user.</li>
+  <li>Add a tag of your own, like <code>"plan": "free"</code>, and group the funnel by it.</li>
+</ol>
+<div class="call"><b>Note</b><p>The context goes to Boundary Cloud with every span. Use an opaque id for <code>distinct_id</code>, not an email address, and keep secrets and personal data out of tags. Our <code>message</code> tag holds what the user typed; drop it if your users would not expect that.</p></div>
+<div class="check"><h4>Checkpoint: step 15</h4><ul>
+  <li><code>distinct_id</code> is who; <code>metadata</code> is tags. Both reach every span under the call.</li>
+  <li>Patches nest: inner tags add to outer ones, and <code>null</code> removes one.</li>
+  <li>Group by the user for per-user numbers, and count users step by step for a funnel.</li>
+</ul><p class="q">Pause here for questions.</p></div>
+<figure class="grow" data-from="15" data-upto="15" data-hot="cloud"><div class="diagram"></div><figcaption>The system after section 15. Every turn carries who sent it and which chat it belongs to, and the dashboard groups by both.</figcaption></figure>
+
+<h2 id="summary"><span class="num">16</span>Summary</h2>
+<h3 id="architecture"><span class="num">16.1</span>What we built</h3>
+<p>One BAML program. It starts with one HTTP tool, writes code to answer questions, keeps the code worth keeping as tools, looks up what it can call, fixes its tools when they break, asks before it does anything risky, uses API keys without ever seeing them, remembers how you like to be talked to, and knows who it is talking to.</p>
+<figure class="grow" data-from="16" data-upto="15" data-hot=""><div class="diagram"></div><figcaption>Everything we built, step by step: the loop, tools, code mode, traces, the tool registry, search, the dashboard, saved chats, self-repair, approvals, secrets, memory and user tracking. All of it runs in one <code>baml run main</code>.</figcaption></figure>
 <div class="scroll"><table>
 <thead><tr><th>File</th><th>What it holds</th></tr></thead>
 <tbody>
@@ -2528,6 +2711,7 @@ ${if (memory.trim() == "") { "(empty)" } else { memory }}
 <tr><td><code>baml_src/agent/approvals.baml</code></td><td>Which tools need approval, and pausing for it</td></tr>
 <tr><td><code>baml_src/agent/secrets.baml</code></td><td>The secrets vault: <code>secret()</code>, which ones a program needs, and redaction</td></tr>
 <tr><td><code>baml_src/agent/memory.baml</code></td><td><code>MEMORY.md</code>: read on every step, rewritten by <code>update_memory</code></td></tr>
+<tr><td><code>baml_src/chat.baml</code></td><td>One turn: load the chat, run the agent, save, and tag the trace with the user</td></tr>
 <tr><td><code>baml_src/agent/program.baml</code></td><td><code>create_baml_program</code>, the one place code is compiled</td></tr>
 <tr><td><code>baml_src/chats.baml</code></td><td>Saved conversations, including a paused step</td></tr>
 <tr><td><code>baml_src/mail/mail.baml</code></td><td>The fake mail API and its switch</td></tr>
@@ -2535,7 +2719,7 @@ ${if (memory.trim() == "") { "(empty)" } else { memory }}
 <tr><td><code>dashboards/agent.html</code></td><td>The Boundary Cloud dashboard</td></tr>
 </tbody></table></div>
 
-<h3 id="known-issues"><span class="num">15.2</span>Known issues</h3>
+<h3 id="known-issues"><span class="num">16.2</span>Known issues</h3>
 <p>These apply to toolchain 0.27.0. The workshop code works around each one.</p>
 <div class="scroll"><table>
 <thead><tr><th>Issue</th><th>Workaround</th></tr></thead>
@@ -2630,6 +2814,8 @@ const players = {
   pair: () => { const p = document.getElementById("pair"); const li = [...p.querySelectorAll("[data-r]")]; reveal(p, li.sort((x, y) => x.dataset.r - y.dataset.r), 380); },
   mirror: () => { const m = document.getElementById("mirror"); reveal(m, [...m.querySelectorAll(".val")], 650); },
   "pair-search": () => { const p = document.getElementById("pair-search"); const li = [...p.querySelectorAll("[data-r]")]; reveal(p, li.sort((x, y) => x.dataset.r - y.dataset.r), 380); },
+  ctx: () => { const c = document.getElementById("ctx"); reveal(c, [...c.querySelectorAll(".ctx-row")], 450); },
+  funnel: () => { const f = document.getElementById("funnel"); f.classList.remove("done"); reveal(f, [...f.querySelectorAll(".fnl-bar")], 450); },
   catalog: () => { const c = document.getElementById("catalog"); reveal(c, [...c.querySelectorAll("[data-r]")].sort((x, y) => x.dataset.r - y.dataset.r), 600); },
 };
 /* sequence diagrams */
@@ -2797,9 +2983,10 @@ if (!reduce && "IntersectionObserver" in window) {
       else if (el.id === "ring-bar") cycleRings();
     });
   }, { rootMargin: "0px 0px 10% 0px", threshold: 0.15 });
-  document.querySelectorAll("[data-term], #hero, #tape, #lanes, #loop, #wf, #pair, #pair-search, #catalog, #mirror, #arch, #ring-bar, .transcript, .seq").forEach((el) => auto.observe(el));
+  document.querySelectorAll("[data-term], #hero, #tape, #lanes, #loop, #wf, #pair, #pair-search, #catalog, #ctx, #funnel, #mirror, #arch, #ring-bar, .transcript, .seq").forEach((el) => auto.observe(el));
 } else {
   document.getElementById("wf").classList.add("done");
+  document.getElementById("funnel").classList.add("done");
   document.getElementById("mirror").classList.remove("run");
 }
 
@@ -2856,6 +3043,7 @@ const ARCH = [
   "Approvals: risky tools wait for your OK.",
   "Secrets: API keys the code asks for by name. The model never sees a value.",
   "Memory: a MEMORY.md the agent rewrites, read on every step.",
+  "Users: each turn's trace says who sent it, and the dashboard has a funnel.",
 ];
 const arch = document.getElementById("arch");
 const archBar = document.getElementById("arch-bar");
@@ -2905,7 +3093,7 @@ reserve(archRead, ARCH.map((text, i) => () => {
 showArch(ARCH.length);
 
 /* the system so far: a copy of the overview at the end of each section, new parts in green */
-const SOFAR = ["chat UI", "model", "HTTP tool", "agent loop", "code mode", "traces", "tool registry", "search", "dashboard", "saved chats", "self-repair", "approvals", "secrets", "memory"];
+const SOFAR = ["chat UI", "model", "HTTP tool", "agent loop", "code mode", "traces", "tool registry", "search", "dashboard", "saved chats", "self-repair", "approvals", "secrets", "memory", "user tracking"];
 const growing = [];
 document.querySelectorAll("figure.grow").forEach((fig) => {
   const upto = Number(fig.dataset.upto);
