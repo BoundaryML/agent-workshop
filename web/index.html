@@ -35,6 +35,9 @@
   button { font: inherit; color: inherit; cursor: pointer; }
   .new { margin: 0 12px 14px; padding: 9px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; text-align: left; font-weight: 500; color: var(--fg); }
   .new:hover { border-color: var(--accent); color: var(--accent); }
+  .me { margin: -6px 12px 12px; padding: 6px 12px; background: none; border: 1px solid transparent; border-radius: 999px; text-align: left; color: var(--muted); font-size: 13px; }
+  .me b { color: var(--fg); font: 500 12.5px var(--mono); }
+  .me:hover { border-color: var(--line); }
   .section { padding: 8px 18px 6px; color: var(--faint); font: 500 11px/1 var(--sans); text-transform: uppercase; letter-spacing: .06em; }
   .chats { overflow: auto; padding: 0 8px 12px; flex: 1; }
   .chat-item { padding: 7px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
@@ -157,6 +160,7 @@
   <aside>
     <div class="brand"><div class="logo">B</div>BAML agent</div>
     <button class="new" id="new">+ New chat</button>
+    <button class="me" id="me" title="Change who you are">You: <b id="me-name"></b></button>
     <div class="section">Chats</div>
     <div class="chats" id="chats"></div>
   </aside>
@@ -204,6 +208,12 @@ const SUGGESTIONS = [
 ];
 
 let chatId = newId();
+// Who is chatting. Each turn's trace is labelled with it. ?user=ana in the URL picks a
+// name for this tab only, so two tabs can play two users.
+const USER_KEY = "agent-user";
+const urlUser = new URLSearchParams(location.search).get("user");
+let user = urlUser || localStorage.getItem(USER_KEY) || `guest-${newId().slice(0, 4)}`;
+if (!urlUser) localStorage.setItem(USER_KEY, user);
 let busy = false;
 const cards = new Map();
 let freshTool = null;
@@ -501,7 +511,7 @@ async function send(text, approval, note) {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, message: text, approval: approval ?? null }),
+      body: JSON.stringify({ chat_id: chatId, user, message: text, approval: approval ?? null }),
     });
     if (!res.ok) throw new Error(await res.text());
     const reader = res.body.getReader();
@@ -716,6 +726,14 @@ $("new").onclick = () => {
   $("title").textContent = "New chat";
   showEmpty();
   loadChats();
+};
+$("me-name").textContent = user;
+$("me").onclick = () => {
+  const name = prompt("Who are you? The dashboard groups chats by this name.", user)?.trim();
+  if (!name) return;
+  user = name;
+  if (!urlUser) localStorage.setItem(USER_KEY, user);
+  $("me-name").textContent = user;
 };
 for (const tab of document.querySelectorAll(".tab")) {
   tab.onclick = () => {

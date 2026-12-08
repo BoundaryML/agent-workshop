@@ -5,6 +5,8 @@ const INDEX_HTML = "web/index.html";
 
 class ChatRequest {
     chat_id: string,
+    // Who is chatting: the browser keeps an id in localStorage. Older pages send none.
+    user: string?,
     message: string,
     // The answer to a step waiting for approval. Any new message without one denies it.
     approval: "approve" | "deny" | null,
@@ -73,7 +75,13 @@ function serve_chat(req: baml.http.ServerRequest) -> baml.http.Response {
                 _ => null,
             };
         };
-        respond(body.chat_id, body.message, body.approval, emit) catch_all (e) {
+        respond(
+            body.chat_id,
+            body.user ?? "anonymous",
+            body.message,
+            body.approval,
+            emit,
+        ) catch_all (e) {
             _ => emit(Failure {
                 kind: "error",
                 message: e.to_string(),

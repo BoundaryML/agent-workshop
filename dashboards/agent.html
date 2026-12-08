@@ -44,6 +44,7 @@ section{margin-top:72px}
 .stat .d b{color:var(--ok);font-weight:500}
 
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:28px}
+.two.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .panel{border:1px solid var(--rule);border-radius:12px;background:var(--panel);padding:20px 24px}
 
 /* horizontal bars: grey, the busiest one in the accent */
@@ -53,6 +54,12 @@ section{margin-top:72px}
 .bar .fill{height:100%;border-radius:999px;background:var(--edge)}
 .bar:first-child .fill{background:var(--accent)}
 .bar .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+/* the funnel: each step's bar against the first step, its share of it on the right */
+.fun .bar{grid-template-columns:180px minmax(0,1fr) 72px;margin:14px 0}
+.fun .bar .fill{background:var(--edge)}
+.fun .bar:first-child .fill{background:var(--accent)}
+.fun .bar .n b{color:var(--ink);font-weight:500;margin-right:6px}
+.user{font:500 12.5px var(--mono);color:var(--ink);white-space:nowrap}
 
 /* tables: no vertical lines, small uppercase headers, tabular numbers, status pills */
 .scroll{overflow-x:auto}
@@ -139,6 +146,13 @@ pre.bad{color:var(--bad)}
     <div><h2>Chats</h2><div class="scroll" id="chats"><div class="msg">Loading...</div></div></div>
   </section>
 
+  <section class="two even">
+    <div><h2>Funnel</h2><div class="panel fun"><div id="funnel" class="msg">Loading...</div></div>
+      <p class="foot">How many users reached each step, in order. Only turns tagged with a user count.</p></div>
+    <div><h2>Users</h2><div class="scroll" id="users"><div class="msg">Loading...</div></div>
+      <p class="foot">Click a user for their chats, turns and tokens.</p></div>
+  </section>
+
   <section>
     <h2>Tools the agent saved</h2>
     <div class="scroll" id="tools"><div class="msg">Loading...</div></div>
@@ -151,9 +165,21 @@ pre.bad{color:var(--bad)}
   </section>
 </div>
 <script>
+// Which chat a span belongs to. From step 15 on, distinct_id is the user and the chat is a
+// tag in the metadata; earlier recordings put the chat in distinct_id.
+const chatOf = (t) => {
+  const p = t ? `${t}.` : "";
+  return `coalesce(CAST(${p}context_metadata['chat'] AS VARCHAR), ${p}context_distinct_id)`;
+};
+// Spans recorded with a user: their turn carried a "chat" tag.
+const TAGGED = "CAST(context_metadata['chat'] AS VARCHAR) IS NOT NULL";
+// An email the fake mail API accepted.
+const MAILED = "span_type = 'network_span' AND span_name LIKE '%/mail/send' AND CAST(network_event_values[0]['payload']['status'] AS INT) = 200";
+
 const SQL = {
   tiles: `
-    SELECT count(DISTINCT context_distinct_id) AS chats,
+    SELECT count(DISTINCT ${chatOf()}) AS chats,
+      count(DISTINCT CASE WHEN ${TAGGED} THEN context_distinct_id END) AS users,
       sum(CASE WHEN span_name = 'user.run_agent' THEN 1 ELSE 0 END) AS turns,
       sum(CASE WHEN span_name = 'user.NextStep' THEN 1 ELSE 0 END) AS model_calls,
       sum(CASE WHEN span_name = 'user.run_code' THEN 1 ELSE 0 END) AS code_runs,
@@ -166,33 +192,54 @@ const SQL = {
     FROM spans WHERE span_name = 'user.NextStep' AND status = 'return'
     GROUP BY 1 ORDER BY n DESC`,
   chats: `
-    SELECT context_distinct_id AS chat, max(end_time) AS last,
+    SELECT ${chatOf()} AS chat, max(end_time) AS last,
+      max(CASE WHEN ${TAGGED} THEN context_distinct_id END) AS user,
       sum(CASE WHEN span_name = 'user.run_agent' THEN 1 ELSE 0 END) AS turns,
       sum(CASE WHEN span_name = 'user.run_code' THEN 1 ELSE 0 END) AS code_runs
     FROM spans WHERE context_distinct_id IS NOT NULL
     GROUP BY 1 ORDER BY last DESC LIMIT 15`,
   // Each row also finds its turn (the run_agent span around it), for the trace page.
   tools: `
-    SELECT s.span_id, s.start_time, s.context_distinct_id AS chat, s.status, t.span_id AS turn_id,
+    SELECT s.span_id, s.start_time, ${chatOf("s")} AS chat, s.status, t.span_id AS turn_id,
       s.input_args['name'] AS name, s.input_args['code'] AS code, s.error_value AS error
     FROM spans s
-    LEFT JOIN spans t ON t.span_name = 'user.run_agent' AND t.context_distinct_id = s.context_distinct_id
+    LEFT JOIN spans t ON t.span_name = 'user.run_agent' AND ${chatOf("t")} = ${chatOf("s")}
       AND t.start_time <= s.start_time AND t.end_time >= s.end_time
     WHERE s.span_name = 'user.save_tool' AND s.context_distinct_id IS NOT NULL
     ORDER BY s.start_time DESC LIMIT 20`,
   turns: `
-    SELECT span_id, context_distinct_id AS chat, context_metadata['message'] AS message,
+    SELECT span_id, ${chatOf()} AS chat, context_metadata['message'] AS message,
       start_time, end_time, status
     FROM spans WHERE span_name = 'user.run_agent'
     ORDER BY start_time DESC LIMIT 10`,
   runs: `
-    SELECT s.span_id, s.start_time, s.context_distinct_id AS chat, s.status, s.duration / 1e6 AS ms,
+    SELECT s.span_id, s.start_time, ${chatOf("s")} AS chat, s.status, s.duration / 1e6 AS ms,
       t.span_id AS turn_id, s.input_args['source'] AS source, s.output_value AS output, s.error_value AS error
     FROM spans s
-    LEFT JOIN spans t ON t.span_name = 'user.run_agent' AND t.context_distinct_id = s.context_distinct_id
+    LEFT JOIN spans t ON t.span_name = 'user.run_agent' AND ${chatOf("t")} = ${chatOf("s")}
       AND t.start_time <= s.start_time AND t.end_time >= s.end_time
     WHERE s.span_name = 'user.run_code' AND s.context_distinct_id IS NOT NULL
     ORDER BY s.start_time DESC LIMIT 25`,
+  // A strict funnel: each step counts the users who also reached every step before it.
+  funnel: `
+    WITH u AS (
+      SELECT context_distinct_id AS user,
+        count(DISTINCT CASE WHEN span_name = 'user.run_agent' THEN ${chatOf()} END) AS chats,
+        max(CASE WHEN span_name = 'user.run_code' AND status = 'return' THEN 1 ELSE 0 END) AS ran_code,
+        max(CASE WHEN ${MAILED} THEN 1 ELSE 0 END) AS mailed
+      FROM spans WHERE ${TAGGED}
+      GROUP BY 1)
+    SELECT count(*) AS asked, sum(ran_code) AS ran_code, sum(ran_code * mailed) AS mailed,
+      sum(CASE WHEN chats > 1 THEN ran_code * mailed ELSE 0 END) AS came_back
+    FROM u`,
+  users: `
+    SELECT context_distinct_id AS user, max(end_time) AS last,
+      count(DISTINCT CASE WHEN span_name = 'user.run_agent' THEN ${chatOf()} END) AS chats,
+      sum(CASE WHEN span_name = 'user.run_agent' THEN 1 ELSE 0 END) AS turns,
+      sum(CASE WHEN span_name = 'user.run_code' THEN 1 ELSE 0 END) AS code_runs,
+      sum(CASE WHEN ${MAILED} THEN 1 ELSE 0 END) AS emails
+    FROM spans WHERE ${TAGGED}
+    GROUP BY 1 ORDER BY last DESC LIMIT 25`,
 };
 
 // Every span of one turn: same chat, inside the turn's start and end.
@@ -204,7 +251,7 @@ function turnSql(t) {
       output_value['action']['name'] AS tool, input_args['name'] AS tool_name,
       network_event_values[0]['payload']['status'] AS http_status
     FROM spans
-    WHERE context_distinct_id = ${q(t.chat)} AND start_time >= ${q(t.start_time)} AND end_time <= ${q(t.end_time)}
+    WHERE ${chatOf()} = ${q(t.chat)} AND start_time >= ${q(t.start_time)} AND end_time <= ${q(t.end_time)}
     ORDER BY start_time`;
 }
 
@@ -278,6 +325,7 @@ section("tiles", SQL.tiles, (box, [r]) => {
   const rate = n(r.code_runs) ? Math.round((100 * n(r.code_ok)) / n(r.code_runs)) + "% ran without an error" : "none yet";
   const perTurn = n(r.turns) ? (n(r.model_calls) / n(r.turns)).toFixed(1) + " per turn" : "";
   const tiles = [
+    ["Users", n(r.users), "from step 15 on"],
     ["Chats", n(r.chats), ""],
     ["Turns", n(r.turns), r.avg_turn_s ? `${Number(r.avg_turn_s).toFixed(1)} s on average` : ""],
     ["Model calls", n(r.model_calls), perTurn],
@@ -309,9 +357,39 @@ section("actions", SQL.actions, (box, rows) => {
 });
 
 section("chats", SQL.chats, (box, rows) =>
-  table(box, ["Chat", "Last active", "Turns", "Code runs"], ["", "when", "num", "num"], rows,
-    (r) => [chat(r.chat), when(r.last), r.turns, r.code_runs],
+  table(box, ["Chat", "User", "Last active", "Turns", "Code runs"], ["", "", "when", "num", "num"], rows,
+    (r) => [chat(r.chat), el("span", "user", str(r.user)), when(r.last), r.turns, r.code_runs],
     (r) => { location.hash = `#/chat/${encodeURIComponent(r.chat)}`; }));
+
+section("funnel", SQL.funnel, (box, [r]) => {
+  box.className = "";
+  const steps = [
+    ["Asked something", r.asked],
+    ["Agent ran code", r.ran_code],
+    ["Sent an email", r.mailed],
+    ["Started a 2nd chat", r.came_back],
+  ];
+  const first = Number(r.asked) || 1;
+  for (const [k, v] of steps) {
+    const b = el("div", "bar");
+    b.appendChild(el("span", "", k));
+    const track = el("div", "track");
+    const fill = el("div", "fill");
+    fill.style.width = `${(100 * Number(v ?? 0)) / first}%`;
+    track.appendChild(fill);
+    b.appendChild(track);
+    const n = el("span", "n");
+    n.appendChild(el("b", "", String(Number(v ?? 0))));
+    n.appendChild(document.createTextNode(`${Math.round((100 * Number(v ?? 0)) / first)}%`));
+    b.appendChild(n);
+    box.appendChild(b);
+  }
+});
+
+section("users", SQL.users, (box, rows) =>
+  table(box, ["User", "Last seen", "Chats", "Turns", "Code runs", "Emails"], ["", "when", "num", "num", "num", "num"], rows,
+    (r) => [el("span", "user", str(r.user)), when(r.last), r.chats, r.turns, r.code_runs, r.emails],
+    (r) => { location.hash = `#/user/${encodeURIComponent(r.user)}`; }));
 
 section("tools", SQL.tools, (box, rows) =>
   table(box, ["When", "Tool", "Status", "Source"], ["when", "", "", ""], rows,
@@ -426,7 +504,8 @@ const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
 
 function turnByIdSql(id) {
   return `
-    SELECT span_id, context_distinct_id AS chat, context_metadata['message'] AS message,
+    SELECT span_id, ${chatOf()} AS chat, context_metadata['message'] AS message,
+      CASE WHEN ${TAGGED} THEN context_distinct_id END AS user,
       start_time, end_time, duration / 1e6 AS ms, status
     FROM spans WHERE span_id = ${q(id)}`;
 }
@@ -539,6 +618,7 @@ async function drawTrace(turnId, spanId) {
   page.appendChild(el("h1", "", str(turn.message) || "(an approval answer)"));
   const meta = el("div", "meta");
   const item = (k, v) => { const s = el("span", "", `${k} `); s.appendChild(el("b", "", v)); return s; };
+  if (turn.user) meta.append(item("user", str(turn.user)));
   meta.append(item("chat", str(turn.chat).slice(0, 8)), item("at", when(turn.start_time)), item("took", `${(Number(turn.ms) / 1000).toFixed(1)} s`));
   page.appendChild(meta);
   const split = el("div", "split");
@@ -571,7 +651,7 @@ async function drawChat(id) {
   page.appendChild(list);
   const { rows } = await boundary.query(`
     SELECT span_id, context_metadata['message'] AS message, start_time, duration / 1e6 AS ms, status
-    FROM spans WHERE span_name = 'user.run_agent' AND context_distinct_id = ${q(id)}
+    FROM spans WHERE span_name = 'user.run_agent' AND ${chatOf()} = ${q(id)}
     ORDER BY start_time DESC LIMIT 100`);
   if (!rows.length) { list.appendChild(el("div", "msg", "No turns in this chat.")); return; }
   table(list, ["When", "Message", "Status", "s"], ["when", "", "", "num"], rows,
@@ -579,11 +659,55 @@ async function drawChat(id) {
     (r) => { location.hash = `#/turn/${r.span_id}`; });
 }
 
+// One user: what they did, from every span tagged with them.
+async function drawUser(id) {
+  const page = document.getElementById("trace");
+  page.textContent = "";
+  const back = el("button", "back", "\u2190 Agent activity");
+  back.onclick = () => { location.hash = "#/"; };
+  page.appendChild(back);
+  page.appendChild(el("h1", "", id));
+  const tiles = el("div", "stats");
+  tiles.appendChild(el("div", "msg", "Loading..."));
+  const list = el("div", "scroll");
+  list.style.marginTop = "40px";
+  page.append(tiles, list);
+  const { rows } = await boundary.query(`
+    SELECT span_id, ${chatOf()} AS chat, context_metadata['turn'] AS turn,
+      context_metadata['message'] AS message, start_time, duration / 1e6 AS ms, status, total_usage
+    FROM spans WHERE span_name = 'user.run_agent' AND context_distinct_id = ${q(id)} AND ${TAGGED}
+    ORDER BY start_time DESC LIMIT 200`);
+  tiles.textContent = "";
+  if (!rows.length) { list.appendChild(el("div", "msg", "No turns from this user.")); return; }
+  // total_usage lists one entry per model: add up every turn's tokens. Most input is
+  // usually read from the prompt cache, which input_tokens leaves out.
+  const usage = rows.flatMap((r) => r.total_usage || []);
+  const sum = (k) => usage.reduce((n, u) => n + Number(u[k] ?? 0), 0);
+  const cached = sum("cache_read_tokens");
+  const tokens = sum("input_tokens") + cached + sum("output_tokens");
+  const ok = rows.filter((r) => r.status === "return").length;
+  const secs = rows.reduce((n, r) => n + Number(r.ms), 0) / 1000;
+  for (const [k, v, d] of [
+    ["Chats", new Set(rows.map((r) => r.chat)).size, ""],
+    ["Turns", rows.length, `${ok} finished`],
+    ["Model tokens", tokens.toLocaleString(), `${Math.round((100 * cached) / (tokens || 1))}% from the cache`],
+    ["Time with the agent", `${secs.toFixed(0)} s`, `${(secs / rows.length).toFixed(1)} s a turn`],
+  ]) {
+    const t = el("div", "stat");
+    t.append(el("div", "k", k), el("div", "v", String(v)), el("div", "d", d || "\u00a0"));
+    tiles.appendChild(t);
+  }
+  table(list, ["When", "Chat", "Turn", "Message", "Status", "s"], ["when", "", "num", "", "", "num"], rows,
+    (r) => [when(r.start_time), chat(r.chat), r.turn, str(r.message) || "(an approval answer)", status(r.status), (Number(r.ms) / 1000).toFixed(1)],
+    (r) => { location.hash = `#/turn/${r.span_id}`; });
+}
+
 // Hash routing, as in Boundary's dashboard template: "#/turn/<id>[/<span>]" is the trace
-// page, "#/chat/<id>" one chat, anything else the overview.
+// page, "#/chat/<id>" one chat, "#/user/<id>" one user, anything else the overview.
 function route() {
   const [, view, id, spanId] = location.hash.split("/").map((p) => decodeURIComponent(p || ""));
-  const page = view === "turn" && id ? drawTrace(id, spanId) : view === "chat" && id ? drawChat(id) : null;
+  const page = view === "turn" && id ? drawTrace(id, spanId) : view === "chat" && id ? drawChat(id)
+    : view === "user" && id ? drawUser(id) : null;
   document.getElementById("home").hidden = !!page;
   document.getElementById("trace").hidden = !page;
   page?.catch((e) => document.getElementById("trace").appendChild(el("div", "err", String(e.message || e))));
