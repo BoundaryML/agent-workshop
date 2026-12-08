@@ -3,6 +3,8 @@
 A chatbot that writes, saves, and reuses its own tools. Everything runs in one BAML program:
 the web server, the agent loop, the code sandbox, the tool store, and the chat history.
 
+The step-by-step guide is in [`page/`](page/README.md).
+
 ## Setup
 
 ```sh

