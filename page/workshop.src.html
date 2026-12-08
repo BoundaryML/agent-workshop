@@ -27,6 +27,8 @@ body{margin:0;background:var(--bg);color:var(--body);font:16px/1.6 var(--sans);o
 a{color:var(--accent);text-underline-offset:3px}
 code{font-family:var(--mono);font-size:.92em}
 p code,li code,td code,figcaption code{background:var(--raised);border:1px solid var(--rule);padding:0 4px}
+.code code{background:none;border:0;padding:0;font-size:inherit}
+.code.prose pre{white-space:pre-wrap}
 h1,h2,h3,h4{font-family:var(--display);color:var(--head);letter-spacing:-.02em;line-height:1.15;margin:0}
 h1{font-weight:600;font-size:clamp(34px,5vw,52px);color:var(--ink)}
 h2{font-weight:500;font-size:clamp(26px,3.4vw,34px);margin:72px 0 16px;padding-top:24px;border-top:2px solid var(--line)}
@@ -83,6 +85,7 @@ figcaption{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.45}
 .check{border:2px solid var(--line);padding:18px 20px;margin:32px 0}
 .check h4{margin:0 0 10px;color:var(--head)}
 .check ul{margin:0;padding-left:20px}
+.check .q{margin:12px 0 0;color:var(--muted);font-size:14px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0 20px}
 th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule)}
@@ -234,7 +237,7 @@ th,td{padding:6px 8px 6px 0}
 <p class="lede">Build a chat agent that writes BAML code, runs it, and saves the useful parts as tools for later. One BAML program serves the UI, runs the agent loop, compiles the model's code, and stores tools and chats.</p>
 <ul class="facts">
   <li><b>Time</b>About 3 hours</li>
-  <li><b>Steps</b>8 git tags, <code>step-1-ui</code> to <code>step-8-persistence</code></li>
+  <li><b>Steps</b>9 git tags, <code>step-1-ui</code> to <code>step-9-self-repair</code></li>
   <li><b>Toolchain</b>BAML 0.27.0</li>
   <li><b>Built-in tools</b>One: <code>http_request</code></li>
 </ul>
@@ -260,6 +263,7 @@ th,td{padding:6px 8px 6px 0}
 </figure>
 
 <h2 id="overview"><span class="num">1</span>Overview</h2>
+<div class="call"><b>Questions</b><p>Ask questions anytime on Slido. The link and QR code are on screen.</p></div>
 <h3 id="what-you-build"><span class="num">1.1</span>What you build</h3>
 <p>You build one BAML program that does four jobs:</p>
 <ul>
@@ -296,6 +300,7 @@ th,td{padding:6px 8px 6px 0}
 <tr><td><code>step-6-observability</code></td><td>Traces and a dashboard</td><td><code>$trace</code>, <code>baml query</code>, Boundary Cloud</td></tr>
 <tr><td><code>step-7-dynamic-tools</code></td><td>Saved tools</td><td>Reflection, <code>reflect.signature</code></td></tr>
 <tr><td><code>step-8-persistence</code></td><td>Chats that survive a restart</td><td><code>baml.fs</code>, <code>defer</code></td></tr>
+<tr><td><code>step-9-self-repair</code></td><td>A mail API that changes, and an agent that fixes its tool</td><td><code>baml.http.ServerRequest</code> headers</td></tr>
 </tbody></table></div>
 
 <h3 id="before-you-begin"><span class="num">1.2</span>Before you begin</h3>
@@ -329,7 +334,26 @@ $ baml run main
 <div class="call"><b>Tip</b><p>Run <code>baml describe &lt;name&gt;</code> for any type, function, or keyword, for example <code>baml describe baml.http</code>. The CLI is the reference.</p></div>
 
 <h2 id="concepts"><span class="num">2</span>Concepts</h2>
-<h3 id="dynamic-compilation"><span class="num">2.1</span>Dynamic compilation</h3>
+<h3 id="code-mode-why"><span class="num">2.1</span>Code mode</h3>
+<p>With MCP and other tool-calling APIs, the model calls one tool per turn. Each result goes back into its context before it picks the next call. In <em>code mode</em>, the model writes a program that calls the tools, and only the program's result comes back.</p>
+<div class="scroll"><table>
+<thead><tr><th></th><th>Tool calls</th><th>Code mode</th></tr></thead>
+<tbody>
+<tr><td>Ten lookups</td><td>Ten model turns</td><td>One program</td></tr>
+<tr><td>Intermediate data</td><td>Every result enters the context</td><td>Stays in the program; only the output returns</td></tr>
+<tr><td>Control flow</td><td>The model decides each step</td><td>Loops, conditions, and error handling in code</td></tr>
+<tr><td>Tool definitions</td><td>All of them, in every prompt</td><td>Found with search, loaded with describe</td></tr>
+</tbody></table></div>
+<p><b>Search and describe.</b> A large MCP setup can put tens of thousands of tokens of tool definitions in every prompt. Code mode agents expose two small tools instead: <code>search</code> finds tools by keyword and returns their names, and <code>describe</code> returns one tool's full signature. The model loads only what its program needs.</p>
+<p>Why teams are moving to it:</p>
+<ul>
+  <li><b>Fewer tokens.</b> Anthropic reports one MCP workflow dropping from 150,000 tokens to 2,000 when the model wrote code against the tools instead of calling them.</li>
+  <li><b>Models write code well.</b> They have seen far more code than tool-call JSON. Cloudflare's Code Mode turns MCP tools into a TypeScript API for this reason.</li>
+  <li><b>Privacy.</b> Data can flow from one tool to the next without passing through the model.</li>
+</ul>
+<p>This workshop builds code mode in section 4.3. Reflection (section 6) gives you <code>describe</code> for free: <code>reflect.signature</code> is the tool's description.</p>
+
+<h3 id="dynamic-compilation"><span class="num">2.2</span>Dynamic compilation</h3>
 <p>Dynamic compilation means your program takes source code as a string while it runs, compiles it, and runs the result. Agents use it for <em>code mode</em>: instead of calling one tool per model turn, the model writes a program that calls many.</p>
 <div class="scroll"><table>
 <thead><tr><th>Approach</th><th>What runs the code</th><th>Isolation</th></tr></thead>
@@ -359,7 +383,7 @@ $ baml run -e 'compile_and_call()'
 </x-term>
 <p>The compiled code can use packages you pass in. Section 4.3 mounts your own program as <code>host</code>, so model code can call your functions.</p>
 
-<h3 id="where-code-runs"><span class="num">2.2</span>Where code runs</h3>
+<h3 id="where-code-runs"><span class="num">2.3</span>Where code runs</h3>
 <p>The farther the code runs from your process, the safer it is and the more it costs to start.</p>
 <figure>
 <div class="diagram">
@@ -382,7 +406,7 @@ $ baml run -e 'compile_and_call()'
 <tr><td>MicroVM or another machine</td><td>Seconds</td><td>Its own disk and network; side channels on shared hardware</td></tr>
 </tbody></table></div>
 
-<h3 id="security"><span class="num">2.3</span>Security</h3>
+<h3 id="security"><span class="num">2.4</span>Security</h3>
 <div class="call warn"><b>Caution</b><p>In this workshop, model code runs in the server process. It can do anything the server can: read files, read environment variables such as API keys, and send HTTP requests. Run it on your laptop with data you can lose, not on a shared server.</p></div>
 <p>Type checking stops broken code, not malicious code. This program compiles and runs in the sandbox:</p>
 <x-code>
@@ -502,7 +526,7 @@ const Model = claude_code.ClaudeCodeClient.new(model = "sonnet");
 <div class="check"><h4>Checkpoint: steps 1 and 2</h4><ul>
   <li>A BAML HTTP server streams events to a browser.</li>
   <li>An AI function returns a typed value, and you can see its prompt.</li>
-</ul></div>
+</ul><p class="q">Pause here for questions.</p></div>
 
 <h2 id="build-agent"><span class="num">4</span>Build the agent</h2>
 <h3 id="http-tool"><span class="num">4.1</span>Add an HTTP tool</h3>
@@ -751,12 +775,12 @@ function run_code(source: string) -> string {
 </div>
 <figcaption>Where each kind of bad program stops. The messages are the real ones from <code>sandbox.baml</code>'s tests, and the model reads them and retries.</figcaption>
 </figure>
-<div class="call warn"><b>Caution</b><p>The watchdog cancels at the next <code>await</code> or I/O call. A tight loop with neither runs forever. Section 2.3 covers why real deployments need limits outside the language.</p></div>
+<div class="call warn"><b>Caution</b><p>The watchdog cancels at the next <code>await</code> or I/O call. A tight loop with neither runs forever. Section 2.4 covers why real deployments need limits outside the language.</p></div>
 <div class="check"><h4>Checkpoint: steps 3 to 5</h4><ul>
   <li><code>tools:</code> turns an AI function into an agent with no loop code.</li>
   <li>Your own loop is a <code>while</code> over a union of actions.</li>
   <li>In code mode, the model writes one program that fans out, and only the result comes back.</li>
-</ul></div>
+</ul><p class="q">Pause here for questions.</p></div>
 
 <h2 id="observe"><span class="num">5</span>Observe</h2>
 <h3 id="trace"><span class="num">5.1</span>Trace calls</h3>
@@ -981,7 +1005,7 @@ reply        I saved both tools and ran each one successfully.
   <li>Every model call and every program run is a span you can query.</li>
   <li>Reflection lists tools and describes them to the model.</li>
   <li>The agent writes, checks, saves, and reuses its own tools.</li>
-</ul></div>
+</ul><p class="q">Pause here for questions.</p></div>
 
 <h2 id="persist"><span class="num">8</span>Persist conversations</h2>
 <p>Check out <code>step-8-persistence</code>. Each chat is one JSON file in <code>.data/chats/</code>. A turn loads the chat, runs the agent, and saves on every way out:</p>
@@ -1023,8 +1047,95 @@ $ curl -s localhost:4321/api/chats
 [{"id":"persist-demo","title":"What are the top 3 stories on Hacker News right now?","updated_at":"2026-12-08T04:28:21.305638Z"}]
 </x-term>
 
-<h2 id="summary"><span class="num">9</span>Summary</h2>
-<h3 id="architecture"><span class="num">9.1</span>Architecture</h3>
+<div class="check"><h4>Checkpoint: step 8</h4><ul>
+  <li>A chat is a typed <code>Conversation</code> saved as one JSON file.</li>
+  <li><code>defer</code> saves it on every way out of a turn.</li>
+</ul><p class="q">Pause here for questions.</p></div>
+
+<h2 id="repair"><span class="num">9</span>Repair a broken tool</h2>
+<p>APIs change under saved tools. In this step, you break one on purpose and watch the agent fix it.</p>
+<h3 id="mail-api"><span class="num">9.1</span>The mail API</h3>
+<p>Check out <code>step-9-self-repair</code>. The same server now hosts a fake mail API. Sent mail is appended to <code>.data/outbox.jsonl</code>.</p>
+<div class="scroll"><table>
+<thead><tr><th>Route</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>POST /mail/send</code></td><td>Takes <code>{to, subject, body}</code> and returns <code>{"status":"sent"}</code></td></tr>
+<tr><td><code>GET /mail/settings</code></td><td>Returns the switch: <code>{"require_user_agent": false}</code></td></tr>
+<tr><td><code>PUT /mail/settings</code></td><td>Flips the switch</td></tr>
+</tbody></table></div>
+<p>With the switch on, a request without a <code>User-Agent</code> header gets a 400 that says how to fix it. <code>baml.http</code> sends no <code>User-Agent</code> by default, so every tool written before the switch breaks.</p>
+<x-code file="baml_src/mail/mail.baml">
+function send(self, req: baml.http.ServerRequest) -> baml.http.Response {
+    if (self.require_user_agent && !has_header(req, "user-agent")) {
+        return json_status(400, MailError {
+            error: "user_agent_required",
+            message: "This API now requires a User-Agent header that names your client, for example \"User-Agent: workshop-agent/1.0\".",
+        });
+    }
+    let email = baml.json.decode<Email>(req.body) catch_all (e) {
+        _ => {
+            return json_status(400, MailError {
+                error: "invalid_body",
+                message: `Send JSON with string fields "to", "subject" and "body". ${e}`,
+            });
+        },
+    };
+    // ... append the email to self.outbox ...
+    json_status(200, MailSent { status: "sent", to: email.to })
+}
+</x-code>
+<p>One line in the prompt tells the agent what to do when a saved tool fails:</p>
+<x-code lang="text" file="baml_src/agent/agent_prompt.baml">
+If a saved tool fails because an API changed, read the error, save a fixed version
+with create_tool under the same name, then retry what the user asked.
+</x-code>
+
+<h3 id="break-it"><span class="num">9.2</span>Break it</h3>
+<ol class="steps">
+  <li>Run <code>baml run main</code> and send:
+    <x-code lang="text">
+    Save a tool named send_email(to: string, subject: string, body: string) that sends an email through the workshop mail API: POST http://127.0.0.1:4321/mail/send with a JSON body {to, subject, body}. Then email team@example.com today's top Hacker News story.
+    </x-code></li>
+  <li>Turn on <b>Require a User-Agent header</b> under <b>Mail server</b> in the sidebar, or run:
+    <x-code lang="text">
+    curl -X PUT localhost:4321/mail/settings -d '{"require_user_agent": true}'
+    </x-code></li>
+  <li>Open a new chat and send <code>Email team@example.com the current top Hacker News story.</code></li>
+</ol>
+<x-term title="step-9-self-repair: Email team@example.com the current top Hacker News story.">
+run_code     Fetch the current top HN story and email it to team@example.com.
+             status 400: {"error":"user_agent_required", ...}
+create_tool  tool not saved: add a /// doc comment above function send_email
+create_tool  saved send_email(to: string, subject: string, body: string)
+run_code     Retry emailing the top HN story with the fixed send_email tool.
+             status 200: {"status":"sent","to":"team@example.com"}
+reply        Sent to team@example.com. The first try failed because the mail
+             API now requires a User-Agent header. I added it to send_email.
+</x-term>
+<p>The saved tool now sends the header:</p>
+<x-code file="agent_tools/send_email.baml (written by the model)">
+function send_email(to: string, subject: string, body: string) -> SendEmailResult {
+  let payload = SendEmailPayload { to: to, subject: subject, body: body };
+  let r = host.http_request(
+    "http://127.0.0.1:4321/mail/send",
+    method = "POST",
+    headers = {"content-type": "application/json", "user-agent": "workshop-agent/1.0"},
+    body = baml.json.stringify(payload)
+  );
+  SendEmailResult { status: r.status, body: r.body }
+}
+</x-code>
+<div class="call"><b>Go further</b><p>The UI shows only the events your loop emits. To show more, such as the model's thinking, pick one:</p><ul>
+  <li><b>Your own loop</b>, as in this workshop: add a <code>UiEvent</code> kind and emit it wherever you want.</li>
+  <li><b><code>ai.Agent</code></b>: pass <code>on_event</code> to <code>ai.Agent.new</code>. It receives each <code>ai.events.Event</code> as it happens. <code>AssistantMessage</code> carries <code>ai.content.Reasoning</code> blocks, and <code>ModelCall</code> carries usage, timing, and the raw HTTP request and response.</li>
+</ul></div>
+<div class="check"><h4>Checkpoint: step 9</h4><ul>
+  <li>A saved tool is code, so it breaks when an API changes.</li>
+  <li>A clear error message is enough for the agent to fix the tool and retry.</li>
+</ul><p class="q">Pause here for questions.</p></div>
+
+<h2 id="summary"><span class="num">10</span>Summary</h2>
+<h3 id="architecture"><span class="num">10.1</span>Architecture</h3>
 <p>You built a chat agent in one BAML program. It starts with one HTTP tool, writes code to answer questions, and saves the code worth keeping as tools.</p>
 <div class="scroll"><table>
 <thead><tr><th>File</th><th>What it holds</th></tr></thead>
@@ -1037,11 +1148,12 @@ $ curl -s localhost:4321/api/chats
 <tr><td><code>baml_src/tools/http.baml</code></td><td><code>http_request</code>, the one built-in tool</td></tr>
 <tr><td><code>baml_src/tools/catalog.baml</code></td><td>Tool listings, built with reflection</td></tr>
 <tr><td><code>baml_src/chats.baml</code></td><td>Saved conversations</td></tr>
+<tr><td><code>baml_src/mail/mail.baml</code></td><td>The fake mail API and its switch</td></tr>
 <tr><td><code>web/index.html</code></td><td>The whole UI, one file</td></tr>
 <tr><td><code>dashboards/agent.html</code></td><td>The Boundary Cloud dashboard</td></tr>
 </tbody></table></div>
 
-<h3 id="known-issues"><span class="num">9.2</span>Known issues</h3>
+<h3 id="known-issues"><span class="num">10.2</span>Known issues</h3>
 <p>These apply to toolchain 0.27.0. The workshop code works around each one.</p>
 <div class="scroll"><table>
 <thead><tr><th>Issue</th><th>Workaround</th></tr></thead>
@@ -1049,7 +1161,7 @@ $ curl -s localhost:4321/api/chats
 <tr><td>The <code>claude_code</code> client fails when the output schema's root is not an object. The error is "the Claude Code CLI exited with code 1".</td><td>Return a class. <code>NextStep</code> returns <code>Step { action }</code>.</td></tr>
 <tr><td><code>await baml.future.all(xs.map(...spawn...))</code> loses its element type (E0155).</td><td>Annotate: <code>let bodies: string[] = await baml.future.all(futures);</code></td></tr>
 <tr><td>Cancellation is cooperative. A loop with no <code>await</code> or I/O ignores the watchdog.</td><td>None in-language. Limit CPU time outside the process.</td></tr>
-<tr><td>Compiled code has every capability the server has.</td><td>See section 2.3.</td></tr>
+<tr><td>Compiled code has every capability the server has.</td><td>See section 2.4.</td></tr>
 </tbody></table></div>
 </main>
 </div>

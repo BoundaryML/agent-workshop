@@ -84,7 +84,8 @@ function codeBlock(highlighter, attrs, body) {
   const a = attrsOf(attrs);
   const head = a.file ? `<div class="code-file">${escapeHtml(a.file)}</div>` : "";
   const code = highlight(highlighter, dedent(body), a.lang ?? "baml");
-  return `<figure class="code">${head}<pre><code>${code}</code></pre></figure>`;
+  const cls = a.lang === "text" ? "code prose" : "code";
+  return `<figure class="${cls}">${head}<pre><code>${code}</code></pre></figure>`;
 }
 
 function termBlock(attrs, body) {
