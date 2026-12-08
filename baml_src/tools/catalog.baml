@@ -2,7 +2,7 @@
 
 // The tools every program can call as host.*. A function, not a const: search reads it.
 function builtin_tools() -> reflect.AnyFunction[] {
-    [http_request, search, describe]
+    [http_request, secret, request_secret, search, describe]
 }
 
 class ToolInfo {

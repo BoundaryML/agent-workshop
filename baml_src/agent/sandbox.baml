@@ -28,6 +28,8 @@ function run_code(source: string, tools: reflect.Package? = null) -> string {
         };
     //# Run on its own green thread, with a watchdog that cancels it
     let task = spawn { baml.json.stringify(reflect.call_any(run, {})) };
+    //# Secret values never leave this function: results and errors are redacted
+    let secrets = Secrets.load();
     let watchdog = spawn {
         baml.sys.sleep(baml.time.Duration.from_seconds(RUN_TIMEOUT_SECONDS));
         task.cancel();
@@ -35,17 +37,18 @@ function run_code(source: string, tools: reflect.Package? = null) -> string {
     defer {
         watchdog.cancel();
     }
-    await task catch_all (e) {
+    let out = await task catch_all (e) {
         baml.panics.Cancelled => throw CodeRejected {
             reason: `timed out after ${RUN_TIMEOUT_SECONDS}s`,
         },
         let p: baml.panics.Panic => throw CodeRejected {
-            reason: `panic: ${p}`,
+            reason: secrets.redact(`panic: ${p}`),
         },
         _ => throw CodeRejected {
-            reason: `runtime error: ${e}`,
+            reason: secrets.redact(`runtime error: ${e}`),
         },
-    }
+    };
+    secrets.redact(out)
 }
 
 test "run_code returns run()'s result as JSON" {
