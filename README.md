@@ -46,7 +46,7 @@ Each step is a git tag. `git checkout step-5-code-mode` to catch up.
 | `step-9-self-repair` | A fake mail API with a switch that breaks saved tools; the agent repairs them. |
 | `step-10-approvals` | Tools marked "Ask me before it runs" pause the loop. The step is saved with the chat; the next request approves or denies it. |
 | `step-11-memory` | The agent keeps a `MEMORY.md` of how you like to be talked to, rewritten by an `update_memory` action and read on every step. |
-| `step-12-secrets` | API keys the model never sees: code asks for `host.secret("NAME")`, a missing key pauses the run for a password box, and values are redacted from every result. |
+| `step-12-secrets` | API keys the model never sees: code asks for `host.secret("NAME")`, a missing key pauses the run for a password box, values are redacted from every result, and a rejected key can be replaced from the Secrets tab or by the agent with `host.request_secret("NAME")`. |
 
 ## Try it
 

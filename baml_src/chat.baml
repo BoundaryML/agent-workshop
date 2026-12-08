@@ -41,13 +41,9 @@ function chat_view(id: string) -> ChatView? {
             events = events.slice(0, events.length() - 1);
             let secrets = pending.secrets ?? [];
             if (secrets.length() > 0) {
-                events.push(SecretRequested {
-                    kind: "secret",
-                    id: pending.id,
-                    why: pending.code.why,
-                    code: pending.code.code,
-                    names: secrets,
-                });
+                events.push(
+                    secret_request(pending.id, pending.code, secrets, Secrets.load()),
+                );
             } else {
                 events.push(ApprovalRequested {
                     kind: "approval",

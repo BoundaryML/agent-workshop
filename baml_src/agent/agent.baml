@@ -160,7 +160,7 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> PendingApproval?
             },
             let code: RunCode => {
                 //# Pause before code that needs the user: a tool to approve, or a secret
-                if let pending: PendingApproval = gate(id, code, tools, false, emit) {
+                if let pending: PendingApproval = gate(id, code, tools, false, [], emit) {
                     return pending;
                 }
                 code_step(id, code, tools, emit)

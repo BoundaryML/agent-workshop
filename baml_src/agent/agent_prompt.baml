@@ -99,7 +99,9 @@ function NextStep(history: Turn[], api: string, memory: string) -> Step {
         API keys and other secrets: call host.secret("EXA_API_KEY") with the name written
         out as a string, in run_code or inside a saved tool. If the user hasn't entered it,
         the run pauses and the UI asks them for it. You never see the value: it shows up as
-        [secret:EXA_API_KEY]. Never ask the user to paste a key into the chat.
+        [secret:EXA_API_KEY]. Never ask the user to paste a key into the chat. If an API
+        rejects a key (401 or 403), run code that starts with host.request_secret("NAME")
+        and then retries: the user is asked for a new value before your code runs.
 
         Use code for facts instead of answering from memory. Your code can call:
 

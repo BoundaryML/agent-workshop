@@ -76,12 +76,14 @@ function needs_approval(source: string, box: Toolbox, approvals: Approvals) -> s
 }
 
 // Checks a program before it runs, and returns the step to pause on: first the tools that
-// need the user's approval, then the secrets the user hasn't entered. Null means run it now.
+// need the user's approval, then the secrets the user hasn't entered or the program asks to
+// enter again. `entered` are the secrets the user just entered for this step. Null means run it now.
 function gate(
     id: string,
     code: RunCode,
     box: Toolbox,
     approved: bool,
+    entered: string[],
     emit: (UiEvent) -> void,
 ) -> PendingApproval? {
     if (!approved) {
@@ -101,20 +103,20 @@ function gate(
             };
         }
     }
-    let missing = missing_secrets(code.code, box, Secrets.load());
-    if (missing.length() > 0) {
-        emit(SecretRequested {
-            kind: "secret",
-            id: id,
-            why: code.why,
-            code: code.code,
-            names: missing,
-        });
+    let saved = Secrets.load();
+    let ask = missing_secrets(code.code, box, saved);
+    for (let n in secrets_requested(code.code)) {
+        if (!entered.includes(n) && !ask.includes(n)) {
+            ask.push(n);
+        }
+    }
+    if (ask.length() > 0) {
+        emit(secret_request(id, code, ask, saved));
         return PendingApproval {
             id: id,
             code: code,
             tools: [],
-            secrets: missing,
+            secrets: ask,
             approved: approved,
         };
     }
@@ -131,7 +133,15 @@ function resolve_approval(
     if (approved) {
         let box = Toolbox.load();
         let tools_ok = (pending.approved ?? false) || pending.tools.length() > 0;
-        if let again: PendingApproval = gate(pending.id, pending.code, box, tools_ok, emit) {
+        let entered = pending.secrets ?? [];
+        if let again: PendingApproval = gate(
+            pending.id,
+            pending.code,
+            box,
+            tools_ok,
+            entered,
+            emit,
+        ) {
             return again;
         }
         return code_step(pending.id, pending.code, box, emit);

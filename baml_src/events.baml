@@ -88,6 +88,24 @@ class SecretRequested {
     why: string,
     code: string,
     names: string[],
+    // The ones already saved: the user is replacing them.
+    replacing: string[],
+}
+
+function secret_request(
+    id: string,
+    code: RunCode,
+    names: string[],
+    saved: Secrets,
+) -> SecretRequested {
+    SecretRequested {
+        kind: "secret",
+        id: id,
+        why: code.why,
+        code: code.code,
+        names: names,
+        replacing: names.filter((n) -> { saved.values.has(n) }),
+    }
 }
 
 // update_memory rewrote MEMORY.md.
