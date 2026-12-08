@@ -12,7 +12,17 @@ class RunCode {
     code: string @description("A complete BAML source file defining `function run() -> T`"),
 }
 
-type Action = RunCode | Reply;
+// Saves a reusable tool for every future chat: the agent improves itself.
+class CreateTool {
+    kind: "create_tool",
+    name: string @description("snake_case; the function's name and the file's name"),
+    code: string
+        @description(
+            "A complete BAML source file: a /// doc comment, then `function <name>(...) -> T`",
+        ),
+}
+
+type Action = RunCode | CreateTool | Reply;
 
 // Claude Code's structured output needs an object at the root, so the union rides in a field.
 class Step {
@@ -64,6 +74,13 @@ function NextStep(history: Turn[], api: string) -> Step {
           It is compiled and run immediately, and you get its return value as JSON (or the
           compile or runtime error, which you should fix and retry). Return only what you
           need, keep results small, and call independent tools in parallel with spawn.
+        create_tool: save a reusable BAML function as a tool. Do this when the user asks
+          for a new tool or capability, or when you wrote logic worth reusing. The code is one
+          file: a /// doc comment (the tool's description), then
+            function <name>(params) -> SomeType { ... }
+          plus any classes or helpers it needs. Inside a tool, call built-ins as host.<fn>
+          and other saved tools by their bare name. Saved tools persist across chats and
+          restarts. After saving, call it from run_code as tools.<name>(...) to try it.
         reply: answer the user in GitHub-flavored Markdown. Link sources by title.
 
         Use code for facts instead of answering from memory. Your code can call:

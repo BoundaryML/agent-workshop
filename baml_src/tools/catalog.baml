@@ -1,4 +1,4 @@
-// The tool list the UI shows, built from each function's own signature and `///` docs.
+// Tool listings for the UI and the prompt, built from each function's own signature and `///` docs.
 
 const BUILTIN_TOOLS: reflect.AnyFunction[] = [http_request];
 
@@ -29,11 +29,15 @@ function tool_info(f: reflect.AnyFunction, origin: "builtin" | "agent") -> ToolI
 }
 
 function list_tools() -> ToolInfo[] {
-    BUILTIN_TOOLS.map((f) -> { tool_info(f, "builtin") })
+    let builtin = BUILTIN_TOOLS.map((f) -> { tool_info(f, "builtin") });
+    let learned = Toolbox.load().functions().map((f) -> {
+        tool_info(f, "agent")
+    });
+    builtin.concat(learned)
 }
 
 test "builtin tools describe themselves" {
-    let first = list_tools()[0];
+    let first = BUILTIN_TOOLS.map((f) -> { tool_info(f, "builtin") })[0];
     assert.contains(first.signature, "http_request(url: string, ");
     assert.contains(first.description, "HTTP request")
 }
@@ -52,16 +56,16 @@ function element_type(t: reflect.Type) -> reflect.Type {
     t
 }
 
-function render_class(c: reflect.Class) -> string {
+function render_class(alias: string, c: reflect.Class) -> string {
     let fields = c.fields().map((f) -> { `    ${f.name}: ${f.type},` });
-    `class host.${c.name()} {\n${fields.join("\n")}\n}`
+    `class ${alias}.${c.name()} {\n${fields.join("\n")}\n}`
 }
 
-// The host API as BAML declarations, for the prompt: every tool and the classes it returns.
-function host_api() -> string {
-    let sigs = BUILTIN_TOOLS.map((f) -> { reflect.signature(f) });
+// A package's API as BAML declarations for the prompt: each function, then the classes it returns.
+function api_text(alias: string, fns: reflect.AnyFunction[]) -> string {
+    let sigs = fns.map((f) -> { reflect.signature(f) });
     let functions = sigs.map((sig) -> {
-        `/// ${sig.docstring ?? ""}\nfunction host.${signature_line(sig)}`
+        `/// ${sig.docstring ?? ""}\nfunction ${alias}.${signature_line(sig)}`
     });
     let seen: string[] = [];
     let classes: string[] = [];
@@ -69,9 +73,9 @@ function host_api() -> string {
         if let c: reflect.Class = element_type(sig.returns).as_class() {
             if (!seen.includes(c.name())) {
                 seen.push(c.name());
-                classes.push(render_class(c));
+                classes.push(render_class(alias, c));
             }
         }
     }
-    `${functions.join("\n\n")}\n\n${classes.join("\n\n")}`
+    [...functions, ...classes].join("\n\n")
 }

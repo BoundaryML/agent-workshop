@@ -1,4 +1,4 @@
-// HTTP server: the chat API (server-sent events) and the single-page UI in web/.
+// HTTP server: the chat API (server-sent events), the single-page UI in web/, and the fake mail API.
 
 const DEFAULT_ADDR = "127.0.0.1:4321";
 const INDEX_HTML = "web/index.html";
@@ -17,8 +17,12 @@ function text_response(status: int, body: string) -> baml.http.Response {
 }
 
 function json_response(value: unknown) -> baml.http.Response {
+    json_status(200, value)
+}
+
+function json_status(status: int, value: unknown) -> baml.http.Response {
     baml.http.Response.new(
-        200,
+        status,
         { "content-type": "application/json" },
         baml.json.stringify(value).to_utf8(),
     )
@@ -78,6 +82,13 @@ function route(req: baml.http.ServerRequest) -> baml.http.Response {
         "GET" if path == "/" => serve_index(),
         "POST" if path == "/api/chat" => serve_chat(req),
         "GET" if path == "/api/tools" => json_response(list_tools()),
+        "DELETE" if path.starts_with("/api/tools/") => {
+            Toolbox.load().delete(path.replace("/api/tools/", ""));
+            json_response(list_tools())
+        },
+        "POST" if path == "/mail/send" => MAIL.send(req),
+        "GET" if path == "/mail/settings" => json_response(MAIL.settings()),
+        "PUT" if path == "/mail/settings" => MAIL.update(req),
         _ => text_response(404, `no route for ${req.method} ${path}`),
     }
 }
