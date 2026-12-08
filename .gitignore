@@ -1,0 +1,10 @@
+.data/
+.baml/
+agent_tools/
+page/node_modules/
+page/dist/
+MEMORY.md
+# The BAML agent skill: install it with `baml agent install` (see AGENTS.md).
+.claude/skills/baml-core/
+.agents/skills/baml-core/
+baml-old_skills/

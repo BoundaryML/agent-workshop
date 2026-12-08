@@ -1,0 +1,8 @@
+[package]
+name = "agent_workshop"
+
+[toolchain]
+version = "0.28.0"
+
+[boundary]
+project = "boundary/aie-sydney-2026"
