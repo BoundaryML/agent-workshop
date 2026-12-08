@@ -18,5 +18,7 @@ function respond(chat_id: string, message: string, emit: (UiEvent) -> void) -> v
         kind: "user",
         text: message,
     });
-    run_agent(history, emit);
+    //# Label everything this turn records with the chat id
+    let turn = trace.context(distinct_id = chat_id, metadata = { "message": message });
+    run_agent(history, emit, $trace = turn.span(inputs = false));
 }
