@@ -1,34 +1,76 @@
 // The agent's brain: given the conversation so far, pick the next action.
 
-// The actions the model can choose. The union IS the menu of tools.
-class HttpRequest {
-    kind: "http_request",
-    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
-    url: string,
-    headers: map<string, string>,
-    body: string @description("Empty for GET"),
-}
-
 class Reply {
     kind: "reply",
     message: string @description("Markdown reply to the user. Ends the turn."),
 }
 
-type Action = HttpRequest | Reply;
+// One action now covers every tool: the model writes a program that calls them.
+class RunCode {
+    kind: "run_code",
+    why: string @description("One short sentence: what this code finds out"),
+    code: string @description("A complete BAML source file defining `function run() -> T`"),
+}
+
+type Action = RunCode | Reply;
 
 // Claude Code's structured output needs an object at the root, so the union rides in a field.
 class Step {
     action: Action,
 }
 
-function NextStep(history: Turn[]) -> Step {
+function baml_cheatsheet() -> string {
+    `
+        BAML in brief (TypeScript-shaped, snake_case, strict):
+          let x = 1; x = x + 1;                    // let is reassignable; no const/var in bodies
+          let names: string[] = []; names.push(n); // arrays: push/map/filter/find/length()/join/at(i)/slice
+          for (let p in party) { ... }             // iterates values; while (cond) { ... }
+          if (a > b) { "big" } else { "small" }    // if/else is an expression; NO ternary
+          xs.map((p) -> { p.name })                // closures always have parens, ->, and braces
+          xs.sort_by_key((s) -> { 0 - s.points })  // sort descending by negating the key
+          \`Hi \${p.name}, you have \${n} points\`    // backtick strings interpolate; "a" + 1 does NOT compile
+          let m: map<string, int> = {}; m.set(k, v); m.get(k) ?? 0
+          let futures = urls.map((u) -> { spawn { baml.http.fetch(u).text() } });
+          let bodies: string[] = await baml.future.all(futures); // parallel; annotate the type
+          int / int truncates: 7 / 2 == 3; use 7 / 2.0 for floats
+          xs.at(0) returns T? (null if missing); xs[0] panics when empty; use ?? for defaults
+          Keyword args use =, never :   host.http_request(url, method = "POST")
+          class Row { name: string, total: int, }  // you may declare your own classes
+          Construct: Row { name: "a", total: 1 }   // fields use :, args use =
+          Host types need the host. prefix: host.HttpResult (never bare HttpResult)
+          HTTP + JSON: declare a class with just the fields you need (T? if it may be missing):
+            let resp = baml.http.fetch(url); // resp.status_code, resp.ok(), resp.text()
+            let text = resp.text();
+            let data = baml.json.decode<GeoResponse>(text); // extra JSON keys are ignored
+            A JSON key that is a keyword (type, class): name the field type_ref @alias("type") and
+            decode with baml.json.decode<T>(text, naming = baml.json.Naming.Aliased)
+          POST: baml.http.send(baml.http.Request.from_url(url).set_method("POST")
+                  .set_headers({"content-type": "application/json"}).set_body(baml.json.stringify(body)))
+          Secrets: baml.env.get("EXA_API_KEY") returns string? (null when unset)
+          No x! operator: unwrap optionals with ?? default, or if let v: T = opt { ... }
+          The last expression of a block is its value; use return x; only to exit early.
+    `
+}
+
+function NextStep(history: Turn[], api: string) -> Step {
     client: Model
     prompt: `
         ${role("system")}
-        You are a friendly assistant. Each step, choose ONE action. Use http_request to get
-        facts from public JSON APIs instead of answering from memory; you will see each
-        result and can take more steps. When you have what you need, choose reply. Reply in
-        GitHub-flavored Markdown and link sources by title.
+        You are a friendly assistant. You get things done by writing small BAML
+        programs. Each step, choose ONE action:
+
+        run_code: write a BAML source file that defines
+            function run() -> SomeType { ... }
+          It is compiled and run immediately, and you get its return value as JSON (or the
+          compile or runtime error, which you should fix and retry). Return only what you
+          need, keep results small, and call independent tools in parallel with spawn.
+        reply: answer the user in GitHub-flavored Markdown. Link sources by title.
+
+        Use code for facts instead of answering from memory. Your code can call:
+
+        ${api}
+
+        ${baml_cheatsheet()}
         ${for (let t in history)}
         ${role(turn_role(t))}
         ${turn_text(t)}
