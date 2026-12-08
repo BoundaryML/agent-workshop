@@ -77,6 +77,9 @@
   .tab { flex: 1; padding: 7px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); }
   .tab.on { background: var(--panel2); border-color: var(--line); color: var(--fg); }
   .pane { flex: 1; overflow: auto; padding: 12px; display: none; }
+  .mail { border-top: 1px solid var(--line); padding: 4px 0 12px; }
+  .switch { display: flex; gap: 8px; align-items: center; padding: 4px 16px; font-size: 13px; cursor: pointer; }
+  .mail.strict .hint { color: var(--warn); }
   .pane.on { display: block; }
   .tool { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--panel2); }
   .tool .head { display: flex; align-items: center; gap: 8px; }
@@ -124,6 +127,11 @@
     </div>
     <div class="pane on" id="pane-tools"></div>
     <div class="pane" id="pane-activity"></div>
+    <div class="mail" id="mail">
+      <div class="section">Mail server</div>
+      <label class="switch"><input type="checkbox" id="mail-ua"> Require a User-Agent header</label>
+      <div class="hint" id="mail-note"></div>
+    </div>
   </div>
 </div>
 
@@ -433,9 +441,28 @@ for (const tab of document.querySelectorAll(".tab")) {
   };
 }
 
+// The fake mail API's one setting. Turning it on breaks tools that send no User-Agent.
+async function loadMail() {
+  const s = await getJson("/mail/settings");
+  $("mail-ua").checked = s.require_user_agent;
+  $("mail").classList.toggle("strict", s.require_user_agent);
+  $("mail-note").textContent = s.require_user_agent
+    ? "POST /mail/send now rejects requests without a User-Agent."
+    : "POST /mail/send accepts any request.";
+}
+$("mail-ua").onchange = async (e) => {
+  await fetch("/mail/settings", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ require_user_agent: e.target.checked }),
+  });
+  loadMail();
+};
+
 showEmpty();
 loadChats();
 loadTools();
+loadMail();
 </script>
 </body>
 </html>

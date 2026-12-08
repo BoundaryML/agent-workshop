@@ -43,6 +43,7 @@ Each step is a git tag. `git checkout step-5-code-mode` to catch up.
 | `step-6-observability` | Spans, `baml query`, and a Boundary Cloud dashboard (`dashboards/agent.html`). |
 | `step-7-dynamic-tools` | The agent saves tools to `agent_tools/`, lists them with reflection, and reuses them. |
 | `step-8-persistence` | Chats saved to `.data/chats/`, reopened after a restart. |
+| `step-9-self-repair` | A fake mail API with a switch that breaks saved tools; the agent repairs them. |
 
 ## Try it
 
@@ -50,7 +51,8 @@ Each step is a git tag. `git checkout step-5-code-mode` to catch up.
 - Compare pikachu and charizard.
 - Save a tool that gets the top Hacker News stories, then one that looks up a pokemon.
 - Make yourself a tool that gets the current weather for any city (open-meteo, no key needed).
-- Make a fake send_email tool that appends to .data/outbox.jsonl, then email my team today's top HN story.
+- Save a tool named send_email(to, subject, body) that POSTs JSON to http://127.0.0.1:4321/mail/send, then email team@example.com today's top HN story.
+- Turn on "Require a User-Agent header" in the sidebar (or `curl -X PUT localhost:4321/mail/settings -d '{"require_user_agent": true}'`), then ask it to send another email. The tool fails, and the agent fixes it.
 - Add a tool that searches the web with Exa (set `EXA_API_KEY` before `baml run main`).
 - Add a tool that looks up a Rust crate on crates.io, then compare serde and tokio.
 
@@ -74,6 +76,7 @@ baml cloud dashboards create dashboards/agent.html --key agent --name "Agent act
 | `baml_src/agent/toolbox.baml` | The agent's saved tools: load, validate, save, delete |
 | `baml_src/tools/` | The `http_request` tool and the reflection-based tool catalog |
 | `baml_src/chats.baml` | Saved conversations |
+| `baml_src/mail/mail.baml` | The fake mail API (`/mail/send`, `/mail/settings`); sent mail goes to `.data/outbox.jsonl` |
 | `web/index.html` | The whole UI, one file |
 | `dashboards/agent.html` | The Boundary Cloud dashboard |
 
