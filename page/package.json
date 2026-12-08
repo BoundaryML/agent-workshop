@@ -1,0 +1,14 @@
+{
+  "name": "agent-workshop-page",
+  "private": true,
+  "type": "module",
+  "description": "The workshop guide: one HTML page built from workshop.src.html.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@boundaryml/baml-grammar": "0.1.12",
+    "geist": "1.9.2",
+    "shiki": "3.8.1"
+  }
+}
