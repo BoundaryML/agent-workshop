@@ -1,5 +1,21 @@
 # Agent notes
 
+## Use the BAML skill
+
+Always use the BAML skill (`baml-core`) when you read, write or run BAML in this repo. It
+matches the installed toolchain, so trust it over what you remember about BAML.
+
+If it isn't installed, install it first, from the repo root:
+
+```sh
+baml agent install
+```
+
+That writes `.claude/skills/baml-core/` (Claude Code) and `.agents/skills/baml-core/`
+(Codex, OpenCode). Check for either folder before you start. They're gitignored, because
+each toolchain version bundles its own copy: run `baml agent install` again after upgrading
+BAML. Restart a running agent session to pick up a new install.
+
 ## BAML cancellation
 
 BAML has structured cancellation built in. Use it instead of hand-rolled flags.
