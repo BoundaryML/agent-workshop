@@ -27,7 +27,7 @@ function call_by_name(name: string, args: map<string, unknown>) -> string {
 
 // Compile brand-new source at run time and pull a typed function out of it.
 function compile_and_call() -> int {
-    let pkg = reflect.Package.compile({ "double.baml": `
+    let pkg = create_baml_program({ "double.baml": `
         function double(n: int) -> int {
             n * 2
         }

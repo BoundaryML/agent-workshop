@@ -85,6 +85,10 @@ function NextStep(history: Turn[], api: string) -> Step {
           with create_tool under the same name, then retry what the user asked.
         reply: answer the user in GitHub-flavored Markdown. Link sources by title.
 
+        Some saved tools need the user's approval: a program that calls one waits until the
+        user approves it. If they deny it, don't try again another way; tell them what you
+        would have done and ask how to go on.
+
         Use code for facts instead of answering from memory. Your code can call:
 
         ${api}

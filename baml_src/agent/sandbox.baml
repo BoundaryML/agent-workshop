@@ -1,4 +1,4 @@
-// Runs model-written BAML: compile it at runtime against our own package, call `run()`.
+// Runs model-written BAML: turn it into a program with create_baml_program, call its `run()`.
 
 const RUN_TIMEOUT_SECONDS = 30;
 
@@ -12,55 +12,20 @@ class CodeRejected {
     }
 }
 
-// One `run.baml:<line>: <message>` line per diagnostic.
-function render_diagnostics(source: string, error: reflect.errors.CompilationError) -> string {
-    if (!error.diagnostics) {
-        return error.message;
-    }
-    error.diagnostics
-        .map((d) -> {
-            let line = if let span: reflect.Span = d.span {
-                source.slice(0, span.start).split("\n").length()
-            } else {
-                0
-            };
-            `${d.span?.file ?? "run.baml"}:${line}: ${d.message}`
-        })
-        .join("\n")
-}
-
-// The packages model code may use, by the name it imports them under.
-function sandbox_packages(tools: reflect.Package?) -> map<string, reflect.Package> {
-    let packages: map<string, reflect.Package> = { "host": reflect.Package.current() };
-    if let saved: reflect.Package = tools {
-        packages.set("tools", saved);
-    }
-    packages
-}
-
-function compile_run(source: string, tools: reflect.Package?) -> reflect.AnyFunction {
-    let pkg = reflect.Package.compile(
-        { "run.baml": source },
-        packages = sandbox_packages(tools),
-    ) catch_all (e) {
-        let c: reflect.errors.CompilationError => throw CodeRejected {
-            reason: `compile error:\n${render_diagnostics(source, c)}`,
-        },
-        _ => throw CodeRejected {
-            reason: `compile error: ${e}`,
-        },
-    };
-    pkg.find_function<reflect.AnyFunction>("root.run")
-        ?? throw CodeRejected {
-            reason: "the code must define `function run() -> <any type>`",
-        }
-}
-
 // Compiles and runs `source`, returning run()'s result as JSON. `tools` mounts as `tools.*`.
 // The directive records every call as a span: its source, result, and error.
 /// baml:$trace=trace.span
 function run_code(source: string, tools: reflect.Package? = null) -> string {
-    let run = compile_run(source, tools);
+    let files = { "run.baml": source };
+    let program = create_baml_program(files, tools = tools) catch (e) {
+        let c: reflect.errors.CompilationError => throw CodeRejected {
+            reason: `compile error:\n${render_diagnostics(files, c)}`,
+        },
+    };
+    let run = program.find_function<reflect.AnyFunction>("root.run")
+        ?? throw CodeRejected {
+            reason: "the code must define `function run() -> <any type>`",
+        };
     //# Run on its own green thread, with a watchdog that cancels it
     let task = spawn { baml.json.stringify(reflect.call_any(run, {})) };
     let watchdog = spawn {
@@ -116,7 +81,7 @@ test "run_code turns panics into errors" {
 }
 
 test "run_code can call saved tools" {
-    let tools = reflect.Package.compile({ "triple.baml": `
+    let tools = create_baml_program({ "triple.baml": `
         /// Triples a number.
         function triple(n: int) -> int {
             n * 3
