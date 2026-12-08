@@ -142,6 +142,13 @@
   .secret-add { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
   .secret-add button { justify-self: start; border: 1px solid var(--fg); background: var(--fg); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 500; }
   .secret-add .err { color: var(--bad); font-size: 12.5px; }
+  .badge.mem { background: #F5ECFB; color: var(--accent); border-color: #D9B8EE; }
+  .diff { margin: 0; background: var(--code-bg); border: 0; border-radius: 8px; padding: 8px 0; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; color: var(--body); }
+  .diff span { display: block; padding: 0 12px; }
+  .diff .add { background: #E7F4DE; color: #2F5E22; box-shadow: inset 3px 0 0 #8CC56B; }
+  .diff .del { background: #FBE7E3; color: var(--bad); text-decoration: line-through; box-shadow: inset 3px 0 0 #E59486; }
+  .memory { white-space: pre-wrap; font: 12.5px/1.6 var(--mono); background: var(--bg); border: 1.4px solid var(--node); border-radius: 8px; padding: 10px 12px; color: var(--fg); }
+  .memory.fresh { background: #F5ECFB; border-color: #D9B8EE; }
   @media (max-width: 1100px) { .app { grid-template-columns: 1fr; } aside, .right { display: none; } }
 </style>
 </head>
@@ -171,10 +178,12 @@
   <div class="right">
     <div class="tabs">
       <button class="tab on" data-pane="tools">Tools</button>
+      <button class="tab" data-pane="memory">Memory</button>
       <button class="tab" data-pane="secrets">Secrets</button>
       <button class="tab" data-pane="activity">Activity</button>
     </div>
     <div class="pane on" id="pane-tools"></div>
+    <div class="pane" id="pane-memory"></div>
     <div class="pane" id="pane-secrets"></div>
     <div class="pane" id="pane-activity"></div>
     <div class="mail" id="mail">
@@ -430,6 +439,22 @@ function render(ev) {
       inputs[0]?.[1].focus();
       break;
     }
+    case "memory": {
+      const d = el("details", "card");
+      d.open = true;
+      const s = el("summary");
+      s.appendChild(el("span", "badge mem", "memory"));
+      s.appendChild(el("span", "title", ev.why));
+      s.appendChild(el("span", "state ok", "MEMORY.md saved"));
+      d.appendChild(s);
+      const body = el("div", "body");
+      body.appendChild(lineDiff(ev.before, ev.after));
+      d.appendChild(body);
+      $("log").appendChild(d);
+      activity("memory", ev.why);
+      loadMemory(true);
+      break;
+    }
     case "tool_saved": {
       const d = el("details", "card");
       const s = el("summary");
@@ -509,6 +534,25 @@ async function getJson(url) {
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(await res.text());
   return res.json();
+}
+
+// Lines only in `before` are struck out, lines only in `after` are new.
+function lineDiff(before, after) {
+  const a = before.split("\n").filter((l) => l.trim());
+  const b = after.split("\n").filter((l) => l.trim());
+  const pre = el("pre", "diff");
+  for (const l of a) if (!b.includes(l)) pre.appendChild(el("span", "del", l));
+  for (const l of b) pre.appendChild(el("span", a.includes(l) ? "" : "add", l));
+  return pre;
+}
+
+async function loadMemory(fresh = false) {
+  const pane = $("pane-memory");
+  let text = "";
+  try { text = await (await fetch("/api/memory")).text(); } catch {}
+  pane.innerHTML = "";
+  pane.appendChild(el("div", "hint", "MEMORY.md, in the project folder. Every chat starts with it."));
+  pane.appendChild(el("div", `memory${fresh ? " fresh" : ""}`, text.trim() || "(empty: tell me how you like to be talked to)"));
 }
 
 async function saveSecret(name, value) {
@@ -702,6 +746,7 @@ showEmpty();
 loadChats();
 loadTools();
 loadMail();
+loadMemory();
 loadSecrets();
 </script>
 </body>

@@ -95,6 +95,7 @@ function route(req: baml.http.ServerRequest) -> baml.http.Response {
         "POST" if path == "/dashboard/query" => dashboard_query(req.body),
         "GET" if path == "/api/tools" => json_response(list_tools()),
         "GET" if path == "/api/chats" => json_response(STORE.list()),
+        "GET" if path == "/api/memory" => text_response(200, read_memory()),
         "GET" if path.starts_with("/api/chats/") => {
             if let view: ChatView = chat_view(path.replace("/api/chats/", "")) {
                 json_response(view)
