@@ -2,6 +2,7 @@
 
 function respond(
     chat_id: string,
+    user: string,
     message: string,
     approval: "approve" | "deny" | null,
     emit: (UiEvent) -> void,
@@ -28,8 +29,12 @@ function respond(
             text: message,
         });
     }
-    //# Label everything this turn records with the chat id
-    let turn = trace.context(distinct_id = chat_id, metadata = { "message": message });
+    //# Label everything this turn records: who sent it (distinct_id) and tags (metadata)
+    let turn = trace.context(distinct_id = user, metadata = {
+        "chat": chat_id,
+        "turn": chat.turns.filter((t) -> { t is UserTurn }).length(),
+        "message": message,
+    });
     chat.pending = run_agent(chat.turns, emit, $trace = turn.span(inputs = false));
 }
 
