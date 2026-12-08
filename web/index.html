@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAML agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  :root {
+    --bg: #0b0d12; --panel: #12151d; --panel2: #181c26; --line: #252a37;
+    --fg: #e6e8ee; --muted: #8a91a3; --accent: #7c5cff; --accent2: #22d3ee;
+    --good: #34d399; --bad: #f87171; --warn: #fbbf24;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.55 Inter, system-ui, sans-serif; }
+  .app { display: grid; grid-template-columns: 240px 1fr 360px; height: 100vh; }
+  aside, .right { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .right { border-right: 0; border-left: 1px solid var(--line); }
+  .brand { padding: 18px 16px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .logo { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: grid; place-items: center; font-size: 15px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .new { margin: 0 12px 12px; padding: 9px 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; text-align: left; }
+  .new:hover { border-color: var(--accent); }
+  .section { padding: 8px 16px 6px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  .chats { overflow: auto; padding: 0 8px 12px; flex: 1; }
+  .chat-item { padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-item:hover, .chat-item.on { background: var(--panel2); color: var(--fg); }
+  .hint { color: var(--muted); font-size: 12px; padding: 6px 16px; }
+
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .busy .dot { background: var(--accent2); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .log { flex: 1; overflow: auto; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+  .log > * { flex-shrink: 0; }
+  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 460px; }
+  .empty h2 { color: var(--fg); font-size: 22px; margin: 0 0 6px; }
+  .suggest { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; }
+  .suggest button { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; color: var(--fg); font-size: 13px; }
+  .suggest button:hover { border-color: var(--accent); }
+  .msg { max-width: 760px; padding: 10px 14px; border-radius: 14px; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: white; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+  .msg.bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg.bot p:first-child { margin-top: 0; } .msg.bot p:last-child { margin-bottom: 0; }
+  .msg.bot a { color: var(--accent2); }
+  .msg.err { align-self: flex-start; background: #2a1316; border: 1px solid #5b2229; color: #fecaca; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; }
+  .card { align-self: flex-start; width: min(760px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .card > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: flex; gap: 10px; align-items: center; }
+  .card > summary::-webkit-details-marker { display: none; }
+  .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--panel2); color: var(--accent2); font-family: var(--mono); }
+  .badge.code { color: var(--accent); } .badge.new { color: var(--good); }
+  .card .title { flex: 1; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .state { font-size: 12px; color: var(--muted); }
+  .state.ok { color: var(--good); } .state.fail { color: var(--bad); }
+  .card .body { border-top: 1px solid var(--line); padding: 10px 14px; display: grid; gap: 8px; }
+  .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  pre { margin: 0; background: #0d1017; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow: auto; max-height: 360px; font: 12px/1.5 var(--mono); white-space: pre; }
+  pre.wrap { white-space: pre-wrap; word-break: break-word; }
+  .composer { padding: 16px 24px 22px; border-top: 1px solid var(--line); }
+  .box { display: flex; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 8px 8px 14px; }
+  .box:focus-within { border-color: var(--accent); }
+  textarea { flex: 1; resize: none; background: transparent; border: 0; outline: 0; color: var(--fg); font: inherit; min-height: 24px; max-height: 160px; padding-top: 6px; }
+  .send { background: var(--accent); border: 0; border-radius: 10px; padding: 8px 16px; color: white; font-weight: 600; }
+  .send:disabled { opacity: .4; cursor: default; }
+
+  .tabs { display: flex; gap: 4px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .tab { flex: 1; padding: 7px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); }
+  .tab.on { background: var(--panel2); border-color: var(--line); color: var(--fg); }
+  .pane { flex: 1; overflow: auto; padding: 12px; display: none; }
+  .pane.on { display: block; }
+  .tool { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--panel2); }
+  .tool .head { display: flex; align-items: center; gap: 8px; }
+  .tool .name { font-family: var(--mono); font-weight: 500; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .tool .sig { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 4px; word-break: break-word; }
+  .tool .desc { font-size: 12.5px; margin-top: 6px; }
+  .tool.fresh { border-color: var(--good); box-shadow: 0 0 0 1px var(--good) inset; }
+  .tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #1f2433; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .tag.agent { background: #1b2b24; color: var(--good); }
+  .del { background: none; border: 0; color: var(--muted); padding: 0 4px; }
+  .del:hover { color: var(--bad); }
+  .act { display: grid; grid-template-columns: 62px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+  .act time { color: var(--muted); font-family: var(--mono); font-size: 11px; padding-top: 2px; }
+  .act .k { font-family: var(--mono); font-size: 11px; color: var(--accent2); margin-right: 6px; }
+  @media (max-width: 1100px) { .app { grid-template-columns: 1fr; } aside, .right { display: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><div class="logo">B</div>BAML agent</div>
+    <button class="new" id="new">+ New chat</button>
+    <div class="section">Chats</div>
+    <div class="chats" id="chats"></div>
+  </aside>
+
+  <main>
+    <header>
+      <h1 id="title">New chat</h1>
+      <span class="pill" id="pill"><span class="dot"></span><span id="pilltext">idle</span></span>
+    </header>
+    <div class="log" id="log"></div>
+    <div class="composer">
+      <div class="box">
+        <textarea id="input" rows="1" placeholder="Ask anything, or teach me a new tool..."></textarea>
+        <button class="send" id="send">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="right">
+    <div class="tabs">
+      <button class="tab on" data-pane="tools">Tools</button>
+      <button class="tab" data-pane="activity">Activity</button>
+    </div>
+    <div class="pane on" id="pane-tools"></div>
+    <div class="pane" id="pane-activity"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const SUGGESTIONS = [
+  "What are the top 5 stories on Hacker News right now?",
+  "Compare pikachu and charizard",
+  "Save a tool that gets the top Hacker News stories",
+  "Send an email to my team with today's top HN story",
+];
+
+let chatId = newId();
+let busy = false;
+const cards = new Map();
+let freshTool = null;
+
+function newId() { return Math.random().toString(36).slice(2, 10); }
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function markdown(text) {
+  return DOMPurify.sanitize(marked.parse(text || ""));
+}
+
+function codeBlock(code, lang) {
+  const pre = el("pre");
+  const c = el("code", lang ? `language-${lang}` : "");
+  c.textContent = code.trim();
+  pre.appendChild(c);
+  if (lang) hljs.highlightElement(c);
+  return pre;
+}
+
+function pretty(output) {
+  try { return JSON.stringify(JSON.parse(output), null, 2); } catch { return output; }
+}
+
+function scroll() { const l = $("log"); l.scrollTop = l.scrollHeight; }
+
+function setBusy(on, text) {
+  busy = on;
+  $("pill").classList.toggle("busy", on);
+  $("pilltext").textContent = text || (on ? "working" : "idle");
+  $("send").disabled = on;
+}
+
+function showEmpty() {
+  const log = $("log");
+  log.innerHTML = "";
+  const box = el("div", "empty");
+  box.appendChild(el("h2", "", "What should we build?"));
+  box.appendChild(el("div", "", "A chatbot that writes, saves, and reuses its own tools. All in BAML."));
+  const s = el("div", "suggest");
+  for (const q of SUGGESTIONS) {
+    const b = el("button", "", q);
+    b.onclick = () => send(q);
+    s.appendChild(b);
+  }
+  box.appendChild(s);
+  log.appendChild(box);
+}
+
+function clearEmpty() { const e = document.querySelector(".empty"); if (e) e.remove(); }
+
+function addCard(id, badgeClass, badge, title, sections) {
+  const d = el("details", "card");
+  const s = el("summary");
+  s.appendChild(el("span", `badge ${badgeClass}`, badge));
+  s.appendChild(el("span", "title", title));
+  const state = el("span", "state", "running...");
+  s.appendChild(state);
+  d.appendChild(s);
+  const body = el("div", "body");
+  for (const [label, node] of sections) {
+    body.appendChild(el("div", "label", label));
+    body.appendChild(node);
+  }
+  d.appendChild(body);
+  $("log").appendChild(d);
+  cards.set(id, { d, body, state });
+}
+
+function finishCard(id, ok, output) {
+  const c = cards.get(id);
+  if (!c) return;
+  c.state.textContent = ok ? "done" : "failed";
+  c.state.className = `state ${ok ? "ok" : "fail"}`;
+  c.body.appendChild(el("div", "label", ok ? "Result" : "Error"));
+  const p = codeBlock(pretty(output), ok ? "json" : "");
+  p.classList.add("wrap");
+  c.body.appendChild(p);
+  if (!ok) c.d.open = true;
+}
+
+function activity(kind, text) {
+  const row = el("div", "act");
+  row.appendChild(el("time", "", new Date().toLocaleTimeString([], { hour12: false })));
+  const t = el("div");
+  t.appendChild(el("span", "k", kind));
+  t.appendChild(document.createTextNode(text));
+  row.appendChild(t);
+  $("pane-activity").prepend(row);
+}
+
+function render(ev) {
+  clearEmpty();
+  switch (ev.kind) {
+    case "user": {
+      $("log").appendChild(el("div", "msg user", ev.text));
+      break;
+    }
+    case "status": {
+      setBusy(true, ev.text);
+      activity("status", ev.text);
+      break;
+    }
+    case "reply": {
+      const m = el("div", "msg bot");
+      m.innerHTML = markdown(ev.text);
+      $("log").appendChild(m);
+      activity("reply", ev.text.slice(0, 80));
+      break;
+    }
+    case "error": {
+      $("log").appendChild(el("div", "msg err", ev.message));
+      activity("error", ev.message.slice(0, 120));
+      break;
+    }
+    case "tool_call": {
+      const args = JSON.stringify(ev.args ?? {}, null, 2);
+      addCard(ev.id, "", ev.name, compactArgs(ev.args), [["Arguments", codeBlock(args, "json")]]);
+      activity("tool", `${ev.name}(${compactArgs(ev.args)})`);
+      break;
+    }
+    case "tool_result":
+    case "code_result": {
+      finishCard(ev.id, ev.ok, ev.output);
+      activity(ev.ok ? "ok" : "failed", ev.output.slice(0, 80));
+      break;
+    }
+    case "code": {
+      addCard(ev.id, "code", "run_code", ev.why, [["BAML", codeBlock(ev.code, "typescript")]]);
+      activity("code", ev.why);
+      break;
+    }
+    case "tool_saved": {
+      const d = el("details", "card");
+      const s = el("summary");
+      s.appendChild(el("span", "badge new", "new tool"));
+      s.appendChild(el("span", "title", ev.signature));
+      s.appendChild(el("span", "state ok", "saved"));
+      d.appendChild(s);
+      const body = el("div", "body");
+      body.appendChild(el("div", "label", "Description"));
+      body.appendChild(el("div", "", ev.description || "(no docstring)"));
+      body.appendChild(el("div", "label", "Source"));
+      body.appendChild(codeBlock(ev.code, "typescript"));
+      d.appendChild(body);
+      $("log").appendChild(d);
+      freshTool = ev.name;
+      activity("learned", ev.signature);
+      loadTools();
+      break;
+    }
+  }
+  scroll();
+}
+
+function compactArgs(args) {
+  if (!args || typeof args !== "object") return "";
+  return Object.entries(args).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ");
+}
+
+async function send(text) {
+  text = (text ?? $("input").value).trim();
+  if (!text || busy) return;
+  $("input").value = "";
+  autosize();
+  render({ kind: "user", text });
+  if ($("title").textContent === "New chat") $("title").textContent = text.slice(0, 60);
+  setBusy(true, "sending");
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, message: text }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const frame = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("data: ")) render(JSON.parse(line.slice(6)));
+        }
+      }
+    }
+  } catch (e) {
+    render({ kind: "error", message: String(e.message || e) });
+  } finally {
+    setBusy(false);
+    loadChats();
+    loadTools();
+  }
+}
+
+async function getJson(url) {
+  const res = await fetch(url);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function loadTools() {
+  const pane = $("pane-tools");
+  let tools;
+  try { tools = await getJson("/api/tools"); } catch (e) { pane.textContent = String(e); return; }
+  pane.innerHTML = "";
+  if (!tools) {
+    pane.appendChild(el("div", "hint", "No tools yet. They show up here once the agent has some."));
+    return;
+  }
+  for (const t of tools) {
+    const card = el("div", `tool${t.name === freshTool ? " fresh" : ""}`);
+    const head = el("div", "head");
+    head.appendChild(el("span", "name", t.name));
+    head.appendChild(el("span", `tag ${t.origin}`, t.origin));
+    if (t.origin === "agent") {
+      const del = el("button", "del", "x");
+      del.title = "Delete tool";
+      del.onclick = async () => {
+        await fetch(`/api/tools/${encodeURIComponent(t.name)}`, { method: "DELETE" });
+        loadTools();
+      };
+      head.appendChild(del);
+    }
+    card.appendChild(head);
+    card.appendChild(el("div", "sig", t.signature));
+    if (t.description) card.appendChild(el("div", "desc", t.description));
+    pane.appendChild(card);
+  }
+}
+
+async function loadChats() {
+  const list = $("chats");
+  let chats;
+  try { chats = await getJson("/api/chats"); } catch { chats = null; }
+  list.innerHTML = "";
+  if (!chats) {
+    list.appendChild(el("div", "hint", "Chats are not saved yet."));
+    return;
+  }
+  for (const c of chats) {
+    const item = el("div", `chat-item${c.id === chatId ? " on" : ""}`, c.title);
+    item.onclick = () => openChat(c.id);
+    list.appendChild(item);
+  }
+}
+
+async function openChat(id) {
+  const chat = await getJson(`/api/chats/${encodeURIComponent(id)}`);
+  if (!chat) return;
+  chatId = id;
+  cards.clear();
+  $("log").innerHTML = "";
+  $("title").textContent = chat.title;
+  for (const ev of chat.events) render(ev);
+  setBusy(false);
+  loadChats();
+}
+
+function autosize() {
+  const t = $("input");
+  t.style.height = "auto";
+  t.style.height = Math.min(t.scrollHeight, 160) + "px";
+}
+
+$("send").onclick = () => send();
+$("input").addEventListener("input", autosize);
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$("new").onclick = () => {
+  chatId = newId();
+  cards.clear();
+  $("title").textContent = "New chat";
+  showEmpty();
+  loadChats();
+};
+for (const tab of document.querySelectorAll(".tab")) {
+  tab.onclick = () => {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t === tab));
+    document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === `pane-${tab.dataset.pane}`));
+  };
+}
+
+showEmpty();
+loadChats();
+loadTools();
+</script>
+</body>
+</html>
