@@ -77,6 +77,7 @@ function route(req: baml.http.ServerRequest) -> baml.http.Response {
     match (req.method) {
         "GET" if path == "/" => serve_index(),
         "POST" if path == "/api/chat" => serve_chat(req),
+        "GET" if path == "/api/tools" => json_response(list_tools()),
         _ => text_response(404, `no route for ${req.method} ${path}`),
     }
 }

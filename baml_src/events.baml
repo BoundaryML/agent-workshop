@@ -15,4 +15,18 @@ class Failure {
     message: string,
 }
 
-type UiEvent = Status | AssistantReply | Failure;
+type UiEvent = Status | AssistantReply | Failure | ToolCall | ToolResult;
+
+class ToolCall {
+    kind: "tool_call",
+    id: string,
+    name: string,
+    args: json,
+}
+
+class ToolResult {
+    kind: "tool_result",
+    id: string,
+    ok: bool,
+    output: string,
+}
