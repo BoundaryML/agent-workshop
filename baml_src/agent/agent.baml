@@ -51,13 +51,92 @@ function prompt_api(tools: Toolbox) -> string {
     `Built-in tools:\n\n${api_text("host", BUILTIN_TOOLS)}\n\nSaved tools:\n\n${learned}`
 }
 
+// run_code: compile and run the model's program, report its result.
+function code_step(
+    id: string,
+    code: RunCode,
+    tools: Toolbox,
+    emit: (UiEvent) -> void,
+) -> ResultTurn {
+    emit(CodeStarted {
+        kind: "code",
+        id: id,
+        why: code.why,
+        code: code.code,
+    });
+    emit(Status {
+        kind: "status",
+        text: "running code",
+    });
+    let result = ResultTurn {
+        kind: "result",
+        ok: true,
+        output: run_code(code.code, tools = tools.package),
+    } catch_all (e) {
+        _ => ResultTurn {
+            kind: "result",
+            ok: false,
+            output: e.to_string(),
+        },
+    };
+    emit(CodeFinished {
+        kind: "code_result",
+        id: id,
+        ok: result.ok,
+        output: result.output,
+    });
+    result
+}
+
+// create_tool: validate and save the tool; it is callable from the very next step.
+function tool_step(id: string, create: CreateTool, emit: (UiEvent) -> void) -> ResultTurn {
+    emit(ToolCall {
+        kind: "tool_call",
+        id: id,
+        name: "create_tool",
+        args: { "name": create.name },
+    });
+    let saved = save_tool(create.name, create.code) catch_all (e) {
+        _ => {
+            let reason = `tool not saved: ${e}`;
+            emit(ToolResult {
+                kind: "tool_result",
+                id: id,
+                ok: false,
+                output: reason,
+            });
+            return ResultTurn {
+                kind: "result",
+                ok: false,
+                output: reason,
+            };
+        },
+    };
+    emit(ToolResult {
+        kind: "tool_result",
+        id: id,
+        ok: true,
+        output: `saved ${saved.signature}`,
+    });
+    emit(ToolSaved {
+        kind: "tool_saved",
+        name: saved.name,
+        signature: saved.signature,
+        description: saved.description,
+        code: create.code,
+    });
+    ResultTurn {
+        kind: "result",
+        ok: true,
+        output: `saved. Call it as tools.${saved.signature}`,
+    }
+}
+
 // Runs the loop until the model replies. Every action and result is appended to `history`.
 function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
     //# Load the tools the agent has saved so far
     let tools = Toolbox.load();
-    let step = 0;
-    while (step < MAX_STEPS) {
-        step += 1;
+    for (let step in baml.iter.Range.new(1, MAX_STEPS + 1)) {
         //# Ask the model for the next action
         emit(Status {
             kind: "status",
@@ -68,89 +147,24 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
             kind: "action",
             action: action,
         });
-        //# Run it, or finish with the reply
-        if let reply: Reply = action {
-            emit(AssistantReply {
-                kind: "reply",
-                text: reply.message,
-            });
-            return;
-        }
+        //# Run the action and feed its result back, or finish with the reply
         let id = `step-${step}`;
-        if let code: RunCode = action {
-            emit(CodeStarted {
-                kind: "code",
-                id: id,
-                why: code.why,
-                code: code.code,
-            });
-            emit(Status {
-                kind: "status",
-                text: "running code",
-            });
-            let (let ok, let output) = (
-                true,
-                run_code(code.code, tools = tools.package),
-            ) catch_all (e) {
-                _ => (false, e.to_string()),
-            };
-            history.push(ResultTurn {
-                kind: "result",
-                ok: ok,
-                output: output,
-            });
-            emit(CodeFinished {
-                kind: "code_result",
-                id: id,
-                ok: ok,
-                output: output,
-            });
-        }
-        if let create: CreateTool = action {
-            //# Save a new tool; it is callable from the very next step
-            emit(ToolCall {
-                kind: "tool_call",
-                id: id,
-                name: "create_tool",
-                args: { "name": create.name },
-            });
-            let saved = save_tool(create.name, create.code) catch_all (e) {
-                _ => {
-                    let reason = `tool not saved: ${e}`;
-                    history.push(ResultTurn {
-                        kind: "result",
-                        ok: false,
-                        output: reason,
-                    });
-                    emit(ToolResult {
-                        kind: "tool_result",
-                        id: id,
-                        ok: false,
-                        output: reason,
-                    });
-                    continue;
-                },
-            };
-            emit(ToolResult {
-                kind: "tool_result",
-                id: id,
-                ok: true,
-                output: `saved ${saved.signature}`,
-            });
-            tools = Toolbox.load();
-            history.push(ResultTurn {
-                kind: "result",
-                ok: true,
-                output: `saved. Call it as tools.${saved.signature}`,
-            });
-            emit(ToolSaved {
-                kind: "tool_saved",
-                name: saved.name,
-                signature: saved.signature,
-                description: saved.description,
-                code: create.code,
-            });
-        }
+        let result = match (action) {
+            let reply: Reply => {
+                emit(AssistantReply {
+                    kind: "reply",
+                    text: reply.message,
+                });
+                return;
+            },
+            let code: RunCode => code_step(id, code, tools, emit),
+            let create: CreateTool => {
+                let saved = tool_step(id, create, emit);
+                tools = Toolbox.load();
+                saved
+            },
+        };
+        history.push(result);
     }
     emit(Failure {
         kind: "error",
