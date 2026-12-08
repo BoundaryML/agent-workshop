@@ -29,7 +29,9 @@ type UiEvent = UserMessage
     | ToolResult
     | CodeStarted
     | CodeFinished
-    | ToolSaved;
+    | ToolSaved
+    | ApprovalRequested
+    | MemoryUpdated;
 
 class ToolCall {
     kind: "tool_call",
@@ -65,4 +67,23 @@ class ToolSaved {
     signature: string,
     description: string,
     code: string,
+}
+
+// The agent wants to run code that calls a tool needing approval. The turn ends here;
+// the user's next request answers it.
+class ApprovalRequested {
+    kind: "approval",
+    id: string,
+    why: string,
+    code: string,
+    tools: string[],
+}
+
+// update_memory rewrote MEMORY.md.
+class MemoryUpdated {
+    kind: "memory",
+    id: string,
+    why: string,
+    before: string,
+    after: string,
 }

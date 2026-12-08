@@ -22,7 +22,7 @@ class CreateTool {
         ),
 }
 
-type Action = RunCode | CreateTool | Reply;
+type Action = RunCode | CreateTool | UpdateMemory | Reply;
 
 // Claude Code's structured output needs an object at the root, so the union rides in a field.
 class Step {
@@ -62,7 +62,7 @@ function baml_cheatsheet() -> string {
     `
 }
 
-function NextStep(history: Turn[], api: string) -> Step {
+function NextStep(history: Turn[], api: string, memory: string) -> Step {
     client: Model
     prompt: `
         ${role("system")}
@@ -83,7 +83,19 @@ function NextStep(history: Turn[], api: string) -> Step {
           restarts. After saving, call it from run_code as tools.<name>(...) to try it.
           If a saved tool fails because an API changed, read the error, save a fixed version
           with create_tool under the same name, then retry what the user asked.
+        update_memory: rewrite MEMORY.md, your notes about the user that every chat starts
+          with. Use it when the user tells you how to talk to them, a preference, or a fact
+          to keep ("remember...", "from now on..."), or asks you to forget something. Write
+          the whole file as short bullets: keep what still holds, drop what they take back.
         reply: answer the user in GitHub-flavored Markdown. Link sources by title.
+
+        MEMORY.md, what you remember about this user. Follow it in every reply:
+
+        ${if (memory.trim() == "") { "(empty)" } else { memory }}
+
+        Some saved tools need the user's approval: a program that calls one waits until the
+        user approves it. If they deny it, don't try again another way; tell them what you
+        would have done and ask how to go on.
 
         Use code for facts instead of answering from memory. Your code can call:
 

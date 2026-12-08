@@ -40,8 +40,7 @@ class Toolbox {
         for (let (let name, let source) in sources.entries()) {
             files.set(`${name}.baml`, source);
         }
-        let package =
-            reflect.Package.compile(files, packages = { "host": reflect.Package.current() });
+        let package = create_baml_program(files);
         Toolbox {
             sources: sources,
             package: package,
@@ -63,12 +62,10 @@ class Toolbox {
                 reason: `tool names are snake_case identifiers, got "${name}"`,
             };
         }
-        let candidate = Toolbox.compile({ ...self.sources, name: code }) catch_all (e) {
+        let files = { ...self.sources, name: code };
+        let candidate = Toolbox.compile(files) catch (e) {
             let c: reflect.errors.CompilationError => throw InvalidTool {
-                reason: `compile error:\n${render_diagnostics(code, c)}`,
-            },
-            _ => throw InvalidTool {
-                reason: `compile error: ${e}`,
+                reason: `compile error:\n${render_diagnostics(files, c)}`,
             },
         };
         let entry = candidate.package.find_function<reflect.AnyFunction>(`root.${name}`)

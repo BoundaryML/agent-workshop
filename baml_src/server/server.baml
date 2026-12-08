@@ -6,6 +6,12 @@ const INDEX_HTML = "web/index.html";
 class ChatRequest {
     chat_id: string,
     message: string,
+    // The answer to a step waiting for approval. Any new message without one denies it.
+    approval: "approve" | "deny" | null,
+}
+
+class ApprovalSetting {
+    required: bool,
 }
 
 function text_response(status: int, body: string) -> baml.http.Response {
@@ -63,7 +69,7 @@ function serve_chat(req: baml.http.ServerRequest) -> baml.http.Response {
                 _ => null,
             };
         };
-        respond(body.chat_id, body.message, emit) catch_all (e) {
+        respond(body.chat_id, body.message, body.approval, emit) catch_all (e) {
             _ => emit(Failure {
                 kind: "error",
                 message: e.to_string(),
@@ -83,12 +89,19 @@ function route(req: baml.http.ServerRequest) -> baml.http.Response {
         "POST" if path == "/api/chat" => serve_chat(req),
         "GET" if path == "/api/tools" => json_response(list_tools()),
         "GET" if path == "/api/chats" => json_response(STORE.list()),
+        "GET" if path == "/api/memory" => text_response(200, read_memory()),
         "GET" if path.starts_with("/api/chats/") => {
             if let view: ChatView = chat_view(path.replace("/api/chats/", "")) {
                 json_response(view)
             } else {
                 text_response(404, "no such chat")
             }
+        },
+        "PUT" if path.starts_with("/api/tools/") && path.ends_with("/approval") => {
+            let name = path.replace("/api/tools/", "").replace("/approval", "");
+            let setting = baml.json.decode<ApprovalSetting>(req.body);
+            Approvals.load().set(name, setting.required);
+            json_response(list_tools())
         },
         "DELETE" if path.starts_with("/api/tools/") => {
             Toolbox.load().delete(path.replace("/api/tools/", ""));

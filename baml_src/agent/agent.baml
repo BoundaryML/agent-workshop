@@ -44,7 +44,7 @@ function turn_text(t: Turn) -> string {
 function prompt_api(tools: Toolbox) -> string {
     let saved = tools.functions();
     let learned = if (saved.length() > 0) {
-        api_text("tools", saved)
+        api_text("tools", saved, sources = tools.sources.values().collect())
     } else {
         "(no saved tools yet)"
     };
@@ -133,16 +133,18 @@ function tool_step(id: string, create: CreateTool, emit: (UiEvent) -> void) -> R
 }
 
 // Runs the loop until the model replies. Every action and result is appended to `history`.
-function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
-    //# Load the tools the agent has saved so far
+// Returns the step it paused on, if it needs the user's approval to go on.
+function run_agent(history: Turn[], emit: (UiEvent) -> void) -> PendingApproval? {
+    //# Load the tools the agent has saved so far, and which ones need approval
     let tools = Toolbox.load();
+    let approvals = Approvals.load();
     for (let step in baml.iter.Range.new(1, MAX_STEPS + 1)) {
         //# Ask the model for the next action
         emit(Status {
             kind: "status",
             text: `thinking (step ${step})`,
         });
-        let action = NextStep(history, prompt_api(tools)).action;
+        let action = NextStep(history, prompt_api(tools), read_memory()).action;
         history.push(ActionTurn {
             kind: "action",
             action: action,
@@ -155,9 +157,28 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
                     kind: "reply",
                     text: reply.message,
                 });
-                return;
+                return null;
             },
-            let code: RunCode => code_step(id, code, tools, emit),
+            let code: RunCode => {
+                //# Pause before code that calls a tool needing approval
+                let gated = needs_approval(code.code, tools, approvals);
+                if (gated.length() > 0) {
+                    emit(ApprovalRequested {
+                        kind: "approval",
+                        id: id,
+                        why: code.why,
+                        code: code.code,
+                        tools: gated,
+                    });
+                    return PendingApproval {
+                        id: id,
+                        code: code,
+                        tools: gated,
+                    };
+                }
+                code_step(id, code, tools, emit)
+            },
+            let update: UpdateMemory => memory_step(id, update, emit),
             let create: CreateTool => {
                 let saved = tool_step(id, create, emit);
                 tools = Toolbox.load();
@@ -170,4 +191,5 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
         kind: "error",
         message: `gave up after ${MAX_STEPS} steps`,
     });
+    null
 }

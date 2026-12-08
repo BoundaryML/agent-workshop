@@ -8,6 +8,8 @@ class Conversation {
     title: string,
     updated_at: string,
     turns: Turn[],
+    // The step waiting for the user's approval, if any.
+    pending: PendingApproval?,
 }
 
 class ChatSummary {
@@ -53,6 +55,7 @@ class ChatStore {
                 title: first_message.chars().slice(0, TITLE_CHARS).join(""),
                 updated_at: baml.time.Instant.now().to_string(),
                 turns: [],
+                pending: null,
             }
     }
 
@@ -126,6 +129,14 @@ function replay(turns: Turn[]) -> UiEvent[] {
                             code: c.code,
                         });
                     },
+                    let m: UpdateMemory => {
+                        events.push(ToolCall {
+                            kind: "tool_call",
+                            id: id,
+                            name: "update_memory",
+                            args: { "why": m.why },
+                        });
+                    },
                     let t: CreateTool => {
                         events.push(ToolCall {
                             kind: "tool_call",
@@ -180,6 +191,7 @@ test "a conversation survives a JSON round trip" {
                 },
             },
         ],
+        pending: null,
     };
     let back = baml.json.decode<Conversation>(baml.json.stringify(chat));
     assert.equal(back, chat);
