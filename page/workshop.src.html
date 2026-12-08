@@ -299,6 +299,20 @@ ol.steps>li{margin:10px 0}
 .sys [data-s]{transition:opacity .35s,border-color .35s,background .35s}
 .sys .later{opacity:.18}
 .sys .box.fresh{border-color:var(--lime-b);background:var(--lime)}
+.grow .box.hot{border-color:var(--accent)}
+.grow .box.hot.fresh{border-color:var(--lime-b)}
+.grow.run [data-s].fresh:not(.seen),.grow.run .sofar li.new:not(.seen){opacity:0}
+.sofar{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.sofar li{margin:0;font:500 12px/1 var(--sans);color:var(--muted);border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:6px 10px;transition:opacity .35s}
+.sofar li i{font-style:normal;color:var(--faint);margin-right:5px;font-variant-numeric:tabular-nums}
+.sofar li.new{background:var(--lime);border-color:var(--lime-b);color:var(--lime-t)}
+.sofar li.new i{color:var(--lime-t)}
+.path{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0 0;font:13px/1.3 var(--sans);color:var(--muted)}
+.path .lbl{margin-right:4px}
+.path b{font:500 12px/1 var(--sans);color:var(--accent);border:1.4px solid var(--accent);background:var(--bg);border-radius:999px;padding:5px 10px;transition:opacity .35s}
+.path em{font-style:normal;color:var(--edge);transition:opacity .35s}
+.path span.end{transition:opacity .35s}
+.grow.run .path>:not(.lbl):not(.seen){opacity:0}
 .steps-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:16px}
 .steps-bar .btn{min-width:30px;padding:7px 9px}
 .readout{margin-top:12px;font:13px/1.5 var(--sans);color:var(--ink);min-height:1.5em}
@@ -442,17 +456,17 @@ th,td{padding:6px 8px 6px 0}
 <figure>
 <div class="diagram">
 <div class="sys" id="arch">
-  <div class="col"><div class="box" data-s="1"><b>browser</b><small>web/index.html</small></div></div>
+  <div class="col"><div class="box" data-k="browser" data-s="1"><b>browser</b><small>web/index.html</small></div></div>
   <div class="link" data-s="1"><span>SSE</span></div>
   <div class="proc" data-s="1"><span class="lbl">one BAML process</span>
-    <div class="row"><div class="box" data-s="1"><span class="tag">1</span><b>http.Server</b><small>routes, event stream</small></div><div class="box" data-s="4"><span class="tag">4</span><b>agent loop</b><small>NextStep, then act</small></div></div>
-    <div class="row"><div class="box" data-s="5"><span class="tag">5</span><b>sandbox</b><small>create_baml_program, call_any</small></div><div class="box" data-s="7"><span class="tag">7</span><b>toolbox</b><small>validate, save, load</small></div></div>
-    <div class="row"><div class="box" data-s="7"><span class="tag">7</span><b>reflection</b><small>signatures for UI and prompt</small></div><div class="box" data-s="8"><span class="tag">8</span><b>chat store</b><small>one JSON file per chat</small></div></div>
-    <div class="row"><div class="box" data-s="9"><span class="tag">9</span><b>mail API</b><small>/mail/send, a switch</small></div></div>
-    <div class="row"><div class="box" data-s="10"><span class="tag">10</span><b>approvals</b><small>pause, save, resume</small></div><div class="box" data-s="11"><span class="tag">11</span><b>memory</b><small>MEMORY.md, every prompt</small></div></div>
+    <div class="row"><div class="box" data-k="server" data-s="1"><span class="tag">1</span><b>http.Server</b><small>routes, event stream</small></div><div class="box" data-k="loop" data-s="4"><span class="tag">4</span><b>agent loop</b><small>NextStep, then act</small></div></div>
+    <div class="row"><div class="box" data-k="sandbox" data-s="5"><span class="tag">5</span><b>sandbox</b><small>create_baml_program, call_any</small></div><div class="box" data-k="toolbox" data-s="7"><span class="tag">7</span><b>toolbox</b><small>validate, save, load</small></div></div>
+    <div class="row"><div class="box" data-k="reflection" data-s="7"><span class="tag">7</span><b>reflection</b><small>signatures for UI and prompt</small></div><div class="box" data-k="chats" data-s="8"><span class="tag">8</span><b>chat store</b><small>one JSON file per chat</small></div></div>
+    <div class="row"><div class="box" data-k="mail" data-s="9"><span class="tag">9</span><b>mail API</b><small>/mail/send, a switch</small></div></div>
+    <div class="row"><div class="box" data-k="approvals" data-s="10"><span class="tag">10</span><b>approvals</b><small>pause, save, resume</small></div><div class="box" data-k="memory" data-s="11"><span class="tag">11</span><b>memory</b><small>MEMORY.md, every prompt</small></div></div>
   </div>
   <div class="links"><div class="link" data-s="2"><span>prompt</span></div><div class="link" data-s="3"><span>HTTP</span></div><div class="link" data-s="6"><span>spans</span></div></div>
-  <div class="col"><div class="box" data-s="2"><span class="tag">2</span><b>model</b><small>Claude Code or an API</small></div><div class="box" data-s="3"><span class="tag">3</span><b>public APIs</b><small>Hacker News, PokeAPI</small></div><div class="box" data-s="6"><span class="tag">6</span><b>Boundary Cloud</b><small>traces, dashboard</small></div></div>
+  <div class="col"><div class="box" data-k="model" data-s="2"><span class="tag">2</span><b>model</b><small>Claude Code or an API</small></div><div class="box" data-k="apis" data-s="3"><span class="tag">3</span><b>public APIs</b><small>Hacker News, PokeAPI</small></div><div class="box" data-k="cloud" data-s="6"><span class="tag">6</span><b>Boundary Cloud</b><small>traces, dashboard</small></div></div>
 </div>
 <div class="steps-bar" id="arch-bar"><span class="lbl">step</span></div>
 <p class="readout" id="arch-read"></p>
@@ -845,6 +859,7 @@ tool_result {"status":200,"body":"{\"by\":\"susam\",\"descendants\":86,\"id\":50
 reply       Top 3 on Hacker News right now: ...
 </x-term>
 <p>Nobody told it the Hacker News API. It knew it from training, and it ran the three item requests in parallel.</p>
+<figure class="grow" data-from="1" data-upto="3" data-hot=""><div class="diagram"></div><figcaption>The system after section 3. A browser, one BAML server, a model, and one HTTP tool. There's no loop of our own yet: <code>tools:</code> runs it for us.</figcaption></figure>
 <div class="check"><h4>Checkpoint: steps 1 to 3</h4><ul>
   <li>A BAML HTTP server streams events to a browser.</li>
   <li>An AI function returns a typed value, and you can see its prompt.</li>
@@ -926,6 +941,7 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
 </div>
 <figcaption>The <code>history</code> array from a real step 4 run. PokeAPI's 350 KB response doesn't fit, so the model goes looking for another source.</figcaption>
 </figure>
+<figure class="grow" data-from="4" data-upto="4" data-hot="model" data-path="one turn: loop model loop apis | then again, until it replies"><div class="diagram"></div><figcaption>The system after section 4. Our own agent loop asks the model for one action at a time and runs it.</figcaption></figure>
 <p>It works, but look at all that back-and-forth. Each request costs a whole model call, and every raw body lands in the prompt. Can we do better?</p>
 
 <h2 id="code-mode"><span class="num">5</span>Make it dynamic: code mode</h2>
@@ -1073,6 +1089,7 @@ function run() -> Summary[] {
 </div>
 <figcaption>Two real runs of "Compare pikachu and charizard". Each block is one step; widths are not measured times.</figcaption>
 </figure>
+<figure class="grow" data-from="5" data-upto="5" data-hot="loop model" data-path="one turn: loop model sandbox apis | many calls in one program"><div class="diagram"></div><figcaption>The system after section 5. The model writes a program, and the sandbox compiles and runs it, many HTTP calls in one step.</figcaption></figure>
 <div class="check"><h4>Checkpoint: steps 4 and 5</h4><ul>
   <li>Your own loop is a <code>while</code> over a union of actions.</li>
   <li>In code mode, the model writes one program that fans out, and only the result comes back.</li>
@@ -1145,6 +1162,8 @@ $ baml cloud dashboards create dashboards/agent.html --key agent --name "Agent a
 </x-term>
 <p>Now chat with the agent again and watch the new rows pop up. Or leave it open and come back to it later.</p>
 <div class="call"><b>Tip</b><p>Ask your coding agent to write the dashboard for you. Give it the output of <code>baml cloud recordings schema</code> and the questions you want answered.</p></div>
+
+<figure class="grow" data-from="6" data-upto="6" data-hot="loop sandbox"><div class="diagram"></div><figcaption>The system after section 6. Every model call and every program sends spans to Boundary Cloud, where we query them and build a dashboard.</figcaption></figure>
 
 <h2 id="save-tools"><span class="num">7</span>Tools the agent makes itself</h2>
 <h3 id="problem"><span class="num">7.1</span>The problem</h3>
@@ -1396,6 +1415,7 @@ reply        I saved both tools and ran each one successfully.
   <li>"Add a tool that looks up a Rust crate on crates.io, then compare serde and tokio."</li>
   <li>"Make yourself a tool that gets the current weather for any city." (open-meteo needs no key.)</li>
 </ul>
+<figure class="grow" data-from="7" data-upto="7" data-hot="sandbox"><div class="diagram"></div><figcaption>The system after section 7. A tool registry: programs worth keeping are saved, compiled into every later run, and listed by reflection.</figcaption></figure>
 <div class="check"><h4>Checkpoint: steps 6 and 7</h4><ul>
   <li>Every model call and every program run is a span you can query.</li>
   <li>Reflection lists the tools and describes them to the model.</li>
@@ -1465,6 +1485,7 @@ $ curl -s localhost:4321/api/chats
 [{"id":"persist-demo","title":"What are the top 3 stories on Hacker News right now?","updated_at":"2026-12-08T04:28:21.305638Z"}]
 </x-term>
 
+<figure class="grow" data-from="8" data-upto="8" data-hot="loop"><div class="diagram"></div><figcaption>The system after section 8. Every chat is saved to disk and loaded back after a restart.</figcaption></figure>
 <div class="check"><h4>Checkpoint: step 8</h4><ul>
   <li>A chat is a typed <code>Conversation</code> saved as one JSON file.</li>
   <li><code>defer</code> saves it on every way out of a turn.</li>
@@ -1613,6 +1634,7 @@ function run() -> string {
   <li><b>Your own loop</b>, as in this workshop: add a <code>UiEvent</code> kind and emit it wherever you want.</li>
   <li><b><code>ai.Agent</code></b>: pass <code>on_event</code> to <code>ai.Agent.new</code>. It receives each <code>ai.events.Event</code> as it happens. <code>AssistantMessage</code> carries <code>ai.content.Reasoning</code> blocks, and <code>ModelCall</code> carries usage, timing, and the raw HTTP request and response.</li>
 </ul></div>
+<figure class="grow" data-from="9" data-upto="9" data-hot="loop sandbox toolbox" data-path="the self-repair loop: sandbox mail loop toolbox sandbox | until the email sends"><div class="diagram"></div><figcaption>The system after section 9. Outlined in purple, the self-repair loop: the sandbox runs the saved tool, the mail API rejects it, the agent loop reads the error, saves a fixed tool to the toolbox, and the sandbox runs it again.</figcaption></figure>
 <div class="check"><h4>Checkpoint: step 9</h4><ul>
   <li>A saved tool is code, so it breaks when an API changes.</li>
   <li>A clear error message is enough for the agent to fix the tool and retry.</li>
@@ -1796,6 +1818,7 @@ reply        The email to team@example.com **was not sent**, because you denied 
              How would you like to go on? I can change the wording or recipient, or leave it unsent.
 </x-term>
 <div class="call warn"><b>Caution</b><p>Reading the source catches the calls the model writes plainly. Code that builds a function name at run time and calls it with <code>reflect.call_any</code> would slip past. For real users, enforce approvals where the tool runs too, not only in the agent loop.</p></div>
+<figure class="grow" data-from="10" data-upto="10" data-hot="loop chats browser" data-path="a paused step: sandbox approvals chats browser loop sandbox | after you approve"><div class="diagram"></div><figcaption>The system after section 10. A risky tool pauses the loop: the step is saved with the chat, and the browser asks you to approve or deny it.</figcaption></figure>
 <div class="check"><h4>Checkpoint: step 10</h4><ul>
   <li>An approval is a pause: save the step with the chat, end the turn, resume on the next request.</li>
 </ul><p class="q">Pause here for questions.</p></div>
@@ -1963,9 +1986,12 @@ ${if (memory.trim() == "") { "(empty)" } else { memory }}
 </ol>
 <div class="call"><b>Note</b><p>Anything in <code>MEMORY.md</code> goes into every prompt, so keep it short. The prompt asks for short bullets, and rewriting the whole file means old rules get cleaned up instead of piling up.</p></div>
 
+<figure class="grow" data-from="11" data-upto="11" data-hot="loop model"><div class="diagram"></div><figcaption>The system after section 11. <code>MEMORY.md</code> goes into every prompt, and the agent rewrites it when you tell it something to keep.</figcaption></figure>
+
 <h2 id="summary"><span class="num">12</span>Summary</h2>
 <h3 id="architecture"><span class="num">12.1</span>What we built</h3>
 <p>One BAML program. It starts with one HTTP tool, writes code to answer questions, keeps the code worth keeping as tools, fixes them when they break, asks before it does anything risky, and remembers how you like to be talked to.</p>
+<figure class="grow" data-from="12" data-upto="11" data-hot=""><div class="diagram"></div><figcaption>Everything we built, step by step: the loop, tools, code mode, traces, the tool registry, saved chats, self-repair, approvals and memory. All of it runs in one <code>baml run main</code>.</figcaption></figure>
 <div class="scroll"><table>
 <thead><tr><th>File</th><th>What it holds</th></tr></thead>
 <tbody>
@@ -2348,6 +2374,74 @@ reserve(archRead, ARCH.map((text, i) => () => {
   archRead.append(b, document.createTextNode(text));
 }));
 showArch(ARCH.length);
+
+/* the system so far: a copy of the overview at the end of each section, new parts in green */
+const SOFAR = ["chat UI", "model", "HTTP tool", "agent loop", "code mode", "traces", "tool registry", "saved chats", "self-repair", "approvals", "memory"];
+const growing = [];
+document.querySelectorAll("figure.grow").forEach((fig) => {
+  const upto = Number(fig.dataset.upto);
+  const from = Number(fig.dataset.from);
+  const hot = new Set(fig.dataset.hot.split(" ").filter(Boolean));
+  const sys = arch.cloneNode(true);
+  sys.removeAttribute("id");
+  sys.querySelectorAll("[data-s]").forEach((el) => {
+    const s = Number(el.dataset.s);
+    el.classList.remove("later", "fresh");
+    if (s > upto) el.remove();
+    else if (s >= from) el.classList.add("fresh");
+  });
+  sys.querySelectorAll(".row").forEach((r) => { if (!r.children.length) r.remove(); });
+  sys.querySelectorAll(".box").forEach((b) => b.classList.toggle("hot", hot.has(b.dataset.k)));
+  const list = document.createElement("ol");
+  list.className = "sofar";
+  SOFAR.slice(0, upto).forEach((name, i) => {
+    const li = document.createElement("li");
+    const n = document.createElement("i");
+    n.textContent = String(i + 1);
+    li.append(n, name);
+    if (i + 1 >= from) li.classList.add("new");
+    list.append(li);
+  });
+  fig.querySelector(".diagram").append(sys, list);
+  const steps = [];
+  if (fig.dataset.path) {
+    const [head, rest] = fig.dataset.path.split(": ");
+    const [keys, end] = rest.split(" | ");
+    const path = document.createElement("div");
+    path.className = "path";
+    const lbl = document.createElement("span");
+    lbl.className = "lbl";
+    lbl.textContent = head;
+    path.append(lbl);
+    keys.split(" ").forEach((k, i) => {
+      if (i) { const a = document.createElement("em"); a.textContent = "\u2192"; path.append(a); steps.push(a); }
+      const b = document.createElement("b");
+      b.textContent = sys.querySelector(`[data-k="${k}"] b`).textContent;
+      path.append(b);
+      steps.push(b);
+      sys.querySelector(`[data-k="${k}"]`).classList.add("hot");
+    });
+    const tail = document.createElement("span");
+    tail.className = "end";
+    tail.textContent = "\u21ba " + end;
+    path.append(tail);
+    steps.push(tail);
+    list.before(path);
+  }
+  const fresh = [...sys.querySelectorAll("[data-s].fresh"), ...list.querySelectorAll(".new"), ...steps];
+  if (fresh.length) growing.push([fig, fresh]);
+});
+if (!reduce && "IntersectionObserver" in window) {
+  const grow = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      grow.unobserve(e.target);
+      const [fig, fresh] = growing.find(([f]) => f === e.target);
+      reveal(fig, fresh, 450);
+    });
+  }, { threshold: 0.35 });
+  growing.forEach(([fig]) => { fig.classList.add("run"); grow.observe(fig); });
+}
 
 /* rings: where code runs */
 const RINGS = [
