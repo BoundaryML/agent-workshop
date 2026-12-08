@@ -147,7 +147,7 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> PendingApproval?
             kind: "status",
             text: `thinking (step ${step})`,
         });
-        let action = NextStep(history, prompt_api(tools)).action;
+        let action = NextStep(history, prompt_api(tools), read_memory()).action;
         history.push(ActionTurn {
             kind: "action",
             action: action,
@@ -169,6 +169,7 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> PendingApproval?
                 }
                 code_step(id, code, tools, emit)
             },
+            let update: UpdateMemory => memory_step(id, update, emit),
             let create: CreateTool => {
                 let saved = tool_step(id, create, emit);
                 tools = Toolbox.load();

@@ -129,6 +129,14 @@ function replay(turns: Turn[]) -> UiEvent[] {
                             code: c.code,
                         });
                     },
+                    let m: UpdateMemory => {
+                        events.push(ToolCall {
+                            kind: "tool_call",
+                            id: id,
+                            name: "update_memory",
+                            args: { "why": m.why },
+                        });
+                    },
                     let t: CreateTool => {
                         events.push(ToolCall {
                             kind: "tool_call",

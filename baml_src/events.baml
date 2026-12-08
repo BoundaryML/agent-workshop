@@ -31,7 +31,8 @@ type UiEvent = UserMessage
     | CodeFinished
     | ToolSaved
     | ApprovalRequested
-    | SecretRequested;
+    | SecretRequested
+    | MemoryUpdated;
 
 class ToolCall {
     kind: "tool_call",
@@ -105,4 +106,13 @@ function secret_request(
         names: names,
         replacing: names.filter((n) -> { saved.values.has(n) }),
     }
+}
+
+// update_memory rewrote MEMORY.md.
+class MemoryUpdated {
+    kind: "memory",
+    id: string,
+    why: string,
+    before: string,
+    after: string,
 }
