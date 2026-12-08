@@ -13,6 +13,8 @@ class CodeRejected {
 }
 
 // Compiles and runs `source`, returning run()'s result as JSON.
+// The directive records every call as a span: its source, result, and error.
+/// baml:$trace=trace.span
 function run_code(source: string) -> string {
     let files = { "run.baml": source };
     let program = create_baml_program(files) catch (e) {
