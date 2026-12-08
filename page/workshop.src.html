@@ -424,7 +424,7 @@ th,td{padding:6px 8px 6px 0}
 <p class="lede">Let's build a chat agent that writes its own code, runs it, and keeps the useful bits as tools for next time. It's all one BAML program: the UI server, the agent loop, the compiler for the model's code, and the storage for tools and chats.</p>
 <ul class="facts">
   <li><b>Time</b>About 3 hours</li>
-  <li><b>Steps</b>12 git tags, <code>step-1-ui</code> to <code>step-12-secrets</code></li>
+  <li><b>Steps</b>13 git tags, <code>step-1-ui</code> to <code>step-13-search</code></li>
   <li><b>Toolchain</b>BAML 0.27.0</li>
   <li><b>Built-in tools</b>One: <code>http_request</code></li>
 </ul>
@@ -464,7 +464,7 @@ th,td{padding:6px 8px 6px 0}
     <div class="row"><div class="box" data-k="reflection" data-s="7"><span class="tag">7</span><b>reflection</b><small>signatures for UI and prompt</small></div><div class="box" data-k="chats" data-s="8"><span class="tag">8</span><b>chat store</b><small>one JSON file per chat</small></div></div>
     <div class="row"><div class="box" data-k="mail" data-s="9"><span class="tag">9</span><b>mail API</b><small>/mail/send, a switch</small></div></div>
     <div class="row"><div class="box" data-k="approvals" data-s="10"><span class="tag">10</span><b>approvals</b><small>pause, save, resume</small></div><div class="box" data-k="memory" data-s="11"><span class="tag">11</span><b>memory</b><small>MEMORY.md, every prompt</small></div></div>
-    <div class="row"><div class="box" data-k="secrets" data-s="12"><span class="tag">12</span><b>secrets</b><small>names to the model, values on disk</small></div></div>
+    <div class="row"><div class="box" data-k="secrets" data-s="12"><span class="tag">12</span><b>secrets</b><small>names to the model, values on disk</small></div><div class="box" data-k="search" data-s="13"><span class="tag">13</span><b>search</b><small>look tools up, not list them</small></div></div>
   </div>
   <div class="links"><div class="link" data-s="2"><span>prompt</span></div><div class="link" data-s="3"><span>HTTP</span></div><div class="link" data-s="6"><span>spans</span></div></div>
   <div class="col"><div class="box" data-k="model" data-s="2"><span class="tag">2</span><b>model</b><small>Claude Code or an API</small></div><div class="box" data-k="apis" data-s="3"><span class="tag">3</span><b>public APIs</b><small>Hacker News, PokeAPI</small></div><div class="box" data-k="cloud" data-s="6"><span class="tag">6</span><b>Boundary Cloud</b><small>traces, dashboard</small></div></div>
@@ -490,6 +490,7 @@ th,td{padding:6px 8px 6px 0}
 <tr><td><code>step-10-approvals</code></td><td>Ask before risky tools run</td><td>Pausing a loop by saving it</td></tr>
 <tr><td><code>step-11-memory</code></td><td>A <code>MEMORY.md</code> the agent keeps</td><td>A new union member, <code>baml.fs</code></td></tr>
 <tr><td><code>step-12-secrets</code></td><td>API keys the model never sees</td><td><code>baml.regex</code> captures, <code>baml.fs.chmod</code></td></tr>
+<tr><td><code>step-13-search</code></td><td>The agent looks tools up instead of reading them all</td><td><code>reflect.signature</code>, <code>baml describe</code></td></tr>
 </tbody></table></div>
 
 <h3 id="before-you-begin"><span class="num">1.2</span>Before you begin</h3>
@@ -2201,10 +2202,117 @@ $ ls -l .data/secrets.json
 </ul><p class="q">Pause here for questions.</p></div>
 <figure class="grow" data-from="12" data-upto="12" data-hot="sandbox" data-path="the key: browser secrets sandbox | never the model"><div class="diagram"></div><figcaption>The system after section 12. Values go from the password box to <code>.data/secrets.json</code> to the sandbox, and only names go anywhere else.</figcaption></figure>
 
-<h2 id="summary"><span class="num">13</span>Summary</h2>
-<h3 id="architecture"><span class="num">13.1</span>What we built</h3>
-<p>One BAML program. It starts with one HTTP tool, writes code to answer questions, keeps the code worth keeping as tools, fixes them when they break, asks before it does anything risky, remembers how you like to be talked to, and uses API keys without ever seeing them.</p>
-<figure class="grow" data-from="13" data-upto="12" data-hot=""><div class="diagram"></div><figcaption>Everything we built, step by step: the loop, tools, code mode, traces, the tool registry, saved chats, self-repair, approvals, memory and secrets. All of it runs in one <code>baml run main</code>.</figcaption></figure>
+<h2 id="search"><span class="num">13</span>Look tools up</h2>
+<h3 id="search-why"><span class="num">13.1</span>Too many tools for the prompt</h3>
+<p>Every saved tool goes into the prompt, docs and classes included, on every step. That's fine for three tools and too much for three hundred. And some things the agent can call aren't tools at all. Check out <code>step-13-search</code> and ask the agent to send an email without saying how:</p>
+<figure>
+<div class="transcript" id="ts-search0">
+  <div class="ts-bar"><span class="dot"></span>step-12-secrets, no send_email tool<span class="sp"></span><button type="button" class="btn" data-play="ts-search0">Replay</button></div>
+  <div class="ts-body">
+    <div class="t user">send email to vbv@boundaryml.com that theres food in fridge.</div>
+    <div class="t step"><div class="t-h"><span class="k">create_tool</span>send_email</div>
+<x-code>
+/// Sends a plain-text email with the Resend API ... Needs RESEND_API_KEY.
+function send_email(to: string, subject: string, text: string, from: string = "onboarding@resend.dev") -> host.HttpResult {
+  let key = host.secret("RESEND_API_KEY");
+  ...
+</x-code></div>
+    <div class="t res err">{"status":401,"body":"{\"message\":\"API key is invalid\", ...}"}</div>
+  </div>
+</div>
+<figcaption>A real run before this step. Our server hosts a mail API, but nothing told the model, so it picked a real email service and asked for a key.</figcaption>
+</figure>
+<p>We could add a line about the mail API to the prompt, and another for the next API, and so on. Instead we give the agent two built-in tools, the same pair the code mode demo has: <code>search</code> finds things by keyword, and <code>describe</code> returns the full declaration of one.</p>
+
+<h3 id="search-how"><span class="num">13.2</span>How it works</h3>
+<p>Both read one catalog: the built-in tools, the saved tools, and the HTTP APIs this server hosts. Tools come from reflection, the same <code>api_text</code> the prompt used. APIs have no BAML signature, so we write theirs down:</p>
+<x-code file="baml_src/tools/search.baml" hl="3">
+const SERVICES: ServiceDoc[] = [
+    ServiceDoc {
+        path: "mail.send",
+        description: "Sends an email through the workshop's fake mail API. ...",
+        declaration: `
+            POST http://127.0.0.1:4321/mail/send
+            {"to": string, "subject": string, "body": string}
+            200 {"status": "sent", "to": string}
+        `,
+    },
+];
+</x-code>
+<p>The two tools are ordinary BAML functions. Their <code>///</code> docs are what the model reads, so the advice to search first lives there and the prompt doesn't change. <code>describe</code> hands any standard-library path to the toolchain's own <code>baml describe</code>, so the model can check <code>baml.fs</code> instead of guessing:</p>
+<x-code file="baml_src/tools/search.baml" hl="2,11-13">
+/// Finds tools and APIs by keyword: built-in tools, saved tools, and the HTTP APIs this
+/// server hosts (like mail). Search before you write a tool or call an outside service.
+/// Returns the best matches, each with its path and a one-line description.
+function search(query: string) -> SearchHit[] {
+    search_catalog(catalog(Toolbox.load()), query)
+}
+
+/// Returns the full declaration of a tool or API by path ("tools.send_email", "mail.send"),
+/// or of everything under "host", "tools" or "mail". Any standard-library path ("baml.fs",
+/// "baml.http.fetch") returns its real docs. Use it before calling something you haven't used.
+function describe(target: string) -> string {
+    if (target == "baml" || target.starts_with("baml.") || target.starts_with("reflect.")) {
+        return stdlib_docs(target);
+    }
+    describe_catalog(catalog(Toolbox.load()), target)
+}
+</x-code>
+<p>Search scores each word: 3 when it names the path ("email" contains <code>mail</code>), 1 when it's only in the description. With these two in place, the prompt lists saved tools one line each, and their docs and classes wait for <code>describe</code>:</p>
+<x-code file="baml_src/agent/agent.baml" hl="4">
+function prompt_api(tools: Toolbox) -> string {
+    let saved = tools.functions().map((f) -> {
+        let sig = reflect.signature(f);
+        `tools.${signature_line(sig)}  // ${summary(sig.docstring ?? "")}`
+    });
+    ...
+}
+</x-code>
+<p>The same request again, with no tool saved:</p>
+<figure>
+<div class="transcript" id="ts-search">
+  <div class="ts-bar"><span class="dot"></span>step-13-search<span class="sp"></span><button type="button" class="btn" data-play="ts-search">Replay</button></div>
+  <div class="ts-body">
+    <div class="t user">send email to vbv@boundaryml.com that theres food in fridge.</div>
+    <div class="t step"><div class="t-h"><span class="k">run_code</span>Find the mail API and how to send an email.</div>
+<x-code>
+function run() -> string {
+  host.describe("mail")
+}
+</x-code></div>
+    <div class="t res">// Sends an email through the workshop's fake mail API. Needs no key. ... POST http://127.0.0.1:4321/mail/send ...</div>
+    <div class="t step"><div class="t-h"><span class="k">run_code</span>Send the email through the mail API.</div>
+<x-code>
+function run() -> string {
+  let body = baml.json.stringify({"to": "vbv@boundaryml.com", "subject": "Food in the fridge", "body": "Hi, just letting you know there's food in the fridge."});
+  let r = host.http_request("http://127.0.0.1:4321/mail/send", method = "POST", headers = {"content-type": "application/json"}, body = body);
+  `${r.status} ${r.body}`
+}
+</x-code></div>
+    <div class="t res">"200 {\"status\":\"sent\",\"to\":\"vbv@boundaryml.com\"}"</div>
+    <div class="t reply">I sent the email to <b>vbv@boundaryml.com</b> through the workshop's mail API, which returned <code>200 sent</code>. This is a <b>fake</b> mail API, so nothing was actually delivered.</div>
+  </div>
+</div>
+<figcaption>A real run on <code>step-13-search</code>. The docs on <code>search</code> mention mail, so the model went straight to <code>describe("mail")</code>, read the declaration, and called it.</figcaption>
+</figure>
+
+<h3 id="search-try"><span class="num">13.3</span>Try it</h3>
+<ol class="steps">
+  <li>Delete <code>agent_tools/send_email.baml</code> if you have one, run <code>baml run main</code>, and ask it to email someone.</li>
+  <li>Ask: "What does baml.fs let you do?" It answers from <code>describe("baml.fs")</code>, not from memory.</li>
+  <li>Add a second entry to <code>SERVICES</code> for <code>/mail/settings</code>, restart, and ask the agent how to make the mail API require a User-Agent.</li>
+</ol>
+<div class="check"><h4>Checkpoint: step 13</h4><ul>
+  <li>The prompt says what exists. <code>describe</code> says how to call it, when the agent needs it.</li>
+  <li>A tool's <code>///</code> docs are prompt text: put "search first" there, not in the system prompt.</li>
+  <li>Things that aren't BAML functions, like an HTTP API, need a written declaration to be found.</li>
+</ul><p class="q">Pause here for questions.</p></div>
+<figure class="grow" data-from="13" data-upto="13" data-hot="search" data-path="a request: loop search sandbox mail | the agent's own code"><div class="diagram"></div><figcaption>The system after section 13. The model looks up what it needs, then its code calls it.</figcaption></figure>
+
+<h2 id="summary"><span class="num">14</span>Summary</h2>
+<h3 id="architecture"><span class="num">14.1</span>What we built</h3>
+<p>One BAML program. It starts with one HTTP tool, writes code to answer questions, keeps the code worth keeping as tools, fixes them when they break, asks before it does anything risky, remembers how you like to be talked to, uses API keys without ever seeing them, and looks up what it can call.</p>
+<figure class="grow" data-from="14" data-upto="13" data-hot=""><div class="diagram"></div><figcaption>Everything we built, step by step: the loop, tools, code mode, traces, the tool registry, saved chats, self-repair, approvals, memory, secrets and search. All of it runs in one <code>baml run main</code>.</figcaption></figure>
 <div class="scroll"><table>
 <thead><tr><th>File</th><th>What it holds</th></tr></thead>
 <tbody>
@@ -2213,8 +2321,9 @@ $ ls -l .data/secrets.json
 <tr><td><code>baml_src/agent/agent_prompt.baml</code></td><td><code>NextStep</code>, the AI function that picks each action</td></tr>
 <tr><td><code>baml_src/agent/sandbox.baml</code></td><td>Compiles and runs the model's code</td></tr>
 <tr><td><code>baml_src/agent/toolbox.baml</code></td><td>Saved tools: load, validate, save, delete</td></tr>
-<tr><td><code>baml_src/tools/http.baml</code></td><td><code>http_request</code>, the one built-in tool</td></tr>
+<tr><td><code>baml_src/tools/http.baml</code></td><td><code>http_request</code>, the first built-in tool</td></tr>
 <tr><td><code>baml_src/tools/catalog.baml</code></td><td>Tool listings, built with reflection</td></tr>
+<tr><td><code>baml_src/tools/search.baml</code></td><td><code>search</code> and <code>describe</code>: the catalog of tools and APIs</td></tr>
 <tr><td><code>baml_src/agent/approvals.baml</code></td><td>Which tools need approval, and pausing for it</td></tr>
 <tr><td><code>baml_src/agent/secrets.baml</code></td><td>The secrets vault: <code>secret()</code>, which ones a program needs, and redaction</td></tr>
 <tr><td><code>baml_src/agent/memory.baml</code></td><td><code>MEMORY.md</code>: read on every step, rewritten by <code>update_memory</code></td></tr>
@@ -2225,7 +2334,7 @@ $ ls -l .data/secrets.json
 <tr><td><code>dashboards/agent.html</code></td><td>The Boundary Cloud dashboard</td></tr>
 </tbody></table></div>
 
-<h3 id="known-issues"><span class="num">13.2</span>Known issues</h3>
+<h3 id="known-issues"><span class="num">14.2</span>Known issues</h3>
 <p>These apply to toolchain 0.27.0. The workshop code works around each one.</p>
 <div class="scroll"><table>
 <thead><tr><th>Issue</th><th>Workaround</th></tr></thead>
@@ -2542,6 +2651,7 @@ const ARCH = [
   "Approvals: risky tools wait for your OK.",
   "Memory: a MEMORY.md the agent rewrites, read on every step.",
   "Secrets: API keys the code asks for by name. The model never sees a value.",
+  "Search and describe: the agent looks tools and APIs up instead of reading them all.",
 ];
 const arch = document.getElementById("arch");
 const archBar = document.getElementById("arch-bar");
@@ -2591,7 +2701,7 @@ reserve(archRead, ARCH.map((text, i) => () => {
 showArch(ARCH.length);
 
 /* the system so far: a copy of the overview at the end of each section, new parts in green */
-const SOFAR = ["chat UI", "model", "HTTP tool", "agent loop", "code mode", "traces", "tool registry", "saved chats", "self-repair", "approvals", "memory", "secrets"];
+const SOFAR = ["chat UI", "model", "HTTP tool", "agent loop", "code mode", "traces", "tool registry", "saved chats", "self-repair", "approvals", "memory", "secrets", "search"];
 const growing = [];
 document.querySelectorAll("figure.grow").forEach((fig) => {
   const upto = Number(fig.dataset.upto);

@@ -103,11 +103,6 @@ function NextStep(history: Turn[], api: string, memory: string) -> Step {
         rejects a key (401 or 403), run code that starts with host.request_secret("NAME")
         and then retries: the user is asked for a new value before your code runs.
 
-        Email: there is no real mail service. To send an email, POST JSON
-        {"to", "subject", "body"} to http://127.0.0.1:4321/mail/send, the workshop's fake
-        mail API. It needs no key, pretends to send, and replies {"status": "sent", "to"}.
-        Never use a third-party email service such as Resend or SendGrid.
-
         Use code for facts instead of answering from memory. Your code can call:
 
         ${api}

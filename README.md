@@ -47,6 +47,7 @@ Each step is a git tag. `git checkout step-5-code-mode` to catch up.
 | `step-10-approvals` | Tools marked "Ask me before it runs" pause the loop. The step is saved with the chat; the next request approves or denies it. |
 | `step-11-memory` | The agent keeps a `MEMORY.md` of how you like to be talked to, rewritten by an `update_memory` action and read on every step. |
 | `step-12-secrets` | API keys the model never sees: code asks for `host.secret("NAME")`, a missing key pauses the run for a password box, values are redacted from every result, and a rejected key can be replaced from the Secrets tab or by the agent with `host.request_secret("NAME")`. |
+| `step-13-search` | Built-in `host.search(query)` and `host.describe(target)`: the agent looks up saved tools, built-ins, the server's own HTTP APIs (like the fake mail API), and `baml.*` docs. Saved tools are listed one line each in the prompt. |
 
 ## Try it
 
@@ -57,6 +58,7 @@ Each step is a git tag. `git checkout step-5-code-mode` to catch up.
 - Save a tool named send_email(to, subject, body) that POSTs JSON to http://127.0.0.1:4321/mail/send, then email team@example.com today's top HN story.
 - Turn on "Require a User-Agent header" in the sidebar (or `curl -X PUT localhost:4321/mail/settings -d '{"require_user_agent": true}'`), then ask it to send another email. The tool fails, and the agent fixes it.
 - Tick "Ask me before it runs" on `send_email` in the Tools panel, and ask for an email again.
+- Ask it to email someone, without saying how. It finds the mail API with `host.search` / `host.describe`.
 - Tell it "from now on, talk to me concisely", open a new chat, and ask anything. Check the Memory tab, or `MEMORY.md`.
 - Ask "can we add a tool to search the Exa API?" and paste your key into the card when it asks. The Secrets tab shows the name; the value stays in `.data/secrets.json`.
 - Add a tool that searches the web with Exa (set `EXA_API_KEY` before `baml run main`).
@@ -89,6 +91,7 @@ shows the id).
 | `baml_src/tools/` | The `http_request` tool and the reflection-based tool catalog |
 | `baml_src/agent/approvals.baml` | Which tools need approval; pausing and resuming a step |
 | `baml_src/agent/program.baml` | `create_baml_program`, the one place code is compiled at runtime |
+| `baml_src/tools/search.baml` | `search` and `describe`: one catalog of built-in tools, saved tools, and the server's HTTP APIs |
 | `baml_src/agent/secrets.baml` | The secrets vault: `secret()`, which secrets a program needs, redaction |
 | `baml_src/agent/memory.baml` | `MEMORY.md`: read on every step, rewritten by `update_memory` |
 | `baml_src/chats.baml` | Saved conversations, including a step paused for approval |

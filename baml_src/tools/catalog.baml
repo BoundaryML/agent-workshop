@@ -1,6 +1,9 @@
 // Tool listings for the UI and the prompt, built from each function's own signature and `///` docs.
 
-const BUILTIN_TOOLS: reflect.AnyFunction[] = [http_request, secret, request_secret];
+// The tools every program can call as host.*. A function, not a const: search reads it.
+function builtin_tools() -> reflect.AnyFunction[] {
+    [http_request, secret, request_secret, search, describe]
+}
 
 class ToolInfo {
     name: string,
@@ -31,7 +34,7 @@ function tool_info(f: reflect.AnyFunction, origin: "builtin" | "agent") -> ToolI
 }
 
 function list_tools() -> ToolInfo[] {
-    let builtin = BUILTIN_TOOLS.map((f) -> { tool_info(f, "builtin") });
+    let builtin = builtin_tools().map((f) -> { tool_info(f, "builtin") });
     let approvals = Approvals.load();
     let learned = Toolbox.load().functions().map((f) -> {
         let info = tool_info(f, "agent");
@@ -42,7 +45,7 @@ function list_tools() -> ToolInfo[] {
 }
 
 test "builtin tools describe themselves" {
-    let first = BUILTIN_TOOLS.map((f) -> { tool_info(f, "builtin") })[0];
+    let first = builtin_tools().map((f) -> { tool_info(f, "builtin") })[0];
     assert.contains(first.signature, "http_request(url: string, ");
     assert.contains(first.description, "HTTP request")
 }
