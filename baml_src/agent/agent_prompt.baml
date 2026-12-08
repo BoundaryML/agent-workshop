@@ -56,7 +56,6 @@ function baml_cheatsheet() -> string {
             decode with baml.json.decode<T>(text, naming = baml.json.Naming.Aliased)
           POST: baml.http.send(baml.http.Request.from_url(url).set_method("POST")
                   .set_headers({"content-type": "application/json"}).set_body(baml.json.stringify(body)))
-          Secrets: baml.env.get("EXA_API_KEY") returns string? (null when unset)
           No x! operator: unwrap optionals with ?? default, or if let v: T = opt { ... }
           The last expression of a block is its value; use return x; only to exit early.
     `
@@ -96,6 +95,11 @@ function NextStep(history: Turn[], api: string, memory: string) -> Step {
         Some saved tools need the user's approval: a program that calls one waits until the
         user approves it. If they deny it, don't try again another way; tell them what you
         would have done and ask how to go on.
+
+        API keys and other secrets: call host.secret("EXA_API_KEY") with the name written
+        out as a string, in run_code or inside a saved tool. If the user hasn't entered it,
+        the run pauses and the UI asks them for it. You never see the value: it shows up as
+        [secret:EXA_API_KEY]. Never ask the user to paste a key into the chat.
 
         Use code for facts instead of answering from memory. Your code can call:
 

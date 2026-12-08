@@ -31,6 +31,7 @@ type UiEvent = UserMessage
     | CodeFinished
     | ToolSaved
     | ApprovalRequested
+    | SecretRequested
     | MemoryUpdated;
 
 class ToolCall {
@@ -77,6 +78,16 @@ class ApprovalRequested {
     why: string,
     code: string,
     tools: string[],
+}
+
+// The agent wants to run code that needs a secret the user hasn't entered. Like an
+// approval, the turn ends here. Only the names go to the browser, never a value.
+class SecretRequested {
+    kind: "secret",
+    id: string,
+    why: string,
+    code: string,
+    names: string[],
 }
 
 // update_memory rewrote MEMORY.md.

@@ -14,6 +14,10 @@ class ApprovalSetting {
     required: bool,
 }
 
+class SecretValue {
+    value: string,
+}
+
 function text_response(status: int, body: string) -> baml.http.Response {
     baml.http.Response.new(
         status,
@@ -106,6 +110,20 @@ function route(req: baml.http.ServerRequest) -> baml.http.Response {
         "DELETE" if path.starts_with("/api/tools/") => {
             Toolbox.load().delete(path.replace("/api/tools/", ""));
             json_response(list_tools())
+        },
+        // Secrets: the browser can set and delete them, but only ever reads their names.
+        "GET" if path == "/api/secrets" => json_response(Secrets.load().names()),
+        "PUT" if path.starts_with("/api/secrets/") => {
+            let value = baml.json.decode<SecretValue>(req.body).value;
+            let name = path.replace("/api/secrets/", "");
+            json_response(Secrets.load().set(name, value).names())
+        },
+        "DELETE" if path.starts_with("/api/secrets/") => {
+            json_response(
+                Secrets.load()
+                    .delete(path.replace("/api/secrets/", ""))
+                    .names(),
+            )
         },
         "POST" if path == "/mail/send" => MAIL.send(req),
         "GET" if path == "/mail/settings" => json_response(MAIL.settings()),

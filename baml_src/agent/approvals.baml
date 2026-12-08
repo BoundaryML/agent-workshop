@@ -33,12 +33,18 @@ class Approvals {
     }
 }
 
-// A run_code step that is waiting for the user. It is saved with the chat, so the
-// server can restart in between and the answer still finds it.
+// A run_code step that is waiting for the user: to approve a tool, or to enter a secret.
+// It is saved with the chat, so the server can restart in between and the answer still
+// finds it.
 class PendingApproval {
     id: string,
     code: RunCode,
+    // Saved tools waiting for the user's approval.
     tools: string[],
+    // Secrets the user hasn't entered yet (see secrets.baml).
+    secrets: string[]?,
+    // The user already approved this step's tools.
+    approved: bool?,
 }
 
 // `callee(` in `source`, as a whole word.
@@ -69,17 +75,74 @@ function needs_approval(source: string, box: Toolbox, approvals: Approvals) -> s
     tools_called(source, box).filter((n) -> { approvals.required(n) })
 }
 
-// The user's answer to a paused step becomes that step's result.
+// Checks a program before it runs, and returns the step to pause on: first the tools that
+// need the user's approval, then the secrets the user hasn't entered. Null means run it now.
+function gate(
+    id: string,
+    code: RunCode,
+    box: Toolbox,
+    approved: bool,
+    emit: (UiEvent) -> void,
+) -> PendingApproval? {
+    if (!approved) {
+        let gated = needs_approval(code.code, box, Approvals.load());
+        if (gated.length() > 0) {
+            emit(ApprovalRequested {
+                kind: "approval",
+                id: id,
+                why: code.why,
+                code: code.code,
+                tools: gated,
+            });
+            return PendingApproval {
+                id: id,
+                code: code,
+                tools: gated,
+            };
+        }
+    }
+    let missing = missing_secrets(code.code, box, Secrets.load());
+    if (missing.length() > 0) {
+        emit(SecretRequested {
+            kind: "secret",
+            id: id,
+            why: code.why,
+            code: code.code,
+            names: missing,
+        });
+        return PendingApproval {
+            id: id,
+            code: code,
+            tools: [],
+            secrets: missing,
+            approved: approved,
+        };
+    }
+    null
+}
+
+// The user's answer to a paused step. Yes runs it, unless it has to pause again (approved,
+// but a secret is still missing). No becomes the step's result.
 function resolve_approval(
     pending: PendingApproval,
     approved: bool,
     emit: (UiEvent) -> void,
-) -> ResultTurn {
+) -> ResultTurn | PendingApproval {
     if (approved) {
-        return code_step(pending.id, pending.code, Toolbox.load(), emit);
+        let box = Toolbox.load();
+        let tools_ok = (pending.approved ?? false) || pending.tools.length() > 0;
+        if let again: PendingApproval = gate(pending.id, pending.code, box, tools_ok, emit) {
+            return again;
+        }
+        return code_step(pending.id, pending.code, box, emit);
     }
+    let secrets = pending.secrets ?? [];
     let calls = pending.tools.map((t) -> { `tools.${t}` }).join(", ");
-    let reason = `the user denied this run, which calls ${calls}. Nothing ran.`;
+    let reason = if (secrets.length() > 0) {
+        `the user didn't enter ${secrets.join(", ")}. Nothing ran.`
+    } else {
+        `the user denied this run, which calls ${calls}. Nothing ran.`
+    };
     emit(ToolResult {
         kind: "tool_result",
         id: pending.id,
@@ -158,9 +221,14 @@ test "denying a paused step tells the model nothing ran" {
         tools: ["send_email"],
     };
     let result = resolve_approval(pending, false, (ev) -> { null });
-    assert.equal(result.ok, false);
-    assert.equal(
-        result.output,
-        "the user denied this run, which calls tools.send_email. Nothing ran.",
-    )
+    match (result) {
+        let r: ResultTurn => {
+            assert.equal(r.ok, false);
+            assert.equal(
+                r.output,
+                "the user denied this run, which calls tools.send_email. Nothing ran.",
+            )
+        },
+        PendingApproval => assert.equal("paused again", "a result"),
+    }
 }

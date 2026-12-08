@@ -424,7 +424,7 @@ th,td{padding:6px 8px 6px 0}
 <p class="lede">Let's build a chat agent that writes its own code, runs it, and keeps the useful bits as tools for next time. It's all one BAML program: the UI server, the agent loop, the compiler for the model's code, and the storage for tools and chats.</p>
 <ul class="facts">
   <li><b>Time</b>About 3 hours</li>
-  <li><b>Steps</b>11 git tags, <code>step-1-ui</code> to <code>step-11-memory</code></li>
+  <li><b>Steps</b>12 git tags, <code>step-1-ui</code> to <code>step-12-secrets</code></li>
   <li><b>Toolchain</b>BAML 0.27.0</li>
   <li><b>Built-in tools</b>One: <code>http_request</code></li>
 </ul>
@@ -464,6 +464,7 @@ th,td{padding:6px 8px 6px 0}
     <div class="row"><div class="box" data-k="reflection" data-s="7"><span class="tag">7</span><b>reflection</b><small>signatures for UI and prompt</small></div><div class="box" data-k="chats" data-s="8"><span class="tag">8</span><b>chat store</b><small>one JSON file per chat</small></div></div>
     <div class="row"><div class="box" data-k="mail" data-s="9"><span class="tag">9</span><b>mail API</b><small>/mail/send, a switch</small></div></div>
     <div class="row"><div class="box" data-k="approvals" data-s="10"><span class="tag">10</span><b>approvals</b><small>pause, save, resume</small></div><div class="box" data-k="memory" data-s="11"><span class="tag">11</span><b>memory</b><small>MEMORY.md, every prompt</small></div></div>
+    <div class="row"><div class="box" data-k="secrets" data-s="12"><span class="tag">12</span><b>secrets</b><small>names to the model, values on disk</small></div></div>
   </div>
   <div class="links"><div class="link" data-s="2"><span>prompt</span></div><div class="link" data-s="3"><span>HTTP</span></div><div class="link" data-s="6"><span>spans</span></div></div>
   <div class="col"><div class="box" data-k="model" data-s="2"><span class="tag">2</span><b>model</b><small>Claude Code or an API</small></div><div class="box" data-k="apis" data-s="3"><span class="tag">3</span><b>public APIs</b><small>Hacker News, PokeAPI</small></div><div class="box" data-k="cloud" data-s="6"><span class="tag">6</span><b>Boundary Cloud</b><small>traces, dashboard</small></div></div>
@@ -488,6 +489,7 @@ th,td{padding:6px 8px 6px 0}
 <tr><td><code>step-9-self-repair</code></td><td>A mail API that changes, and an agent that fixes its tool</td><td><code>baml.http.ServerRequest</code> headers</td></tr>
 <tr><td><code>step-10-approvals</code></td><td>Ask before risky tools run</td><td>Pausing a loop by saving it</td></tr>
 <tr><td><code>step-11-memory</code></td><td>A <code>MEMORY.md</code> the agent keeps</td><td>A new union member, <code>baml.fs</code></td></tr>
+<tr><td><code>step-12-secrets</code></td><td>API keys the model never sees</td><td><code>baml.regex</code> captures, <code>baml.fs.chmod</code></td></tr>
 </tbody></table></div>
 
 <h3 id="before-you-begin"><span class="num">1.2</span>Before you begin</h3>
@@ -1988,10 +1990,190 @@ ${if (memory.trim() == "") { "(empty)" } else { memory }}
 
 <figure class="grow" data-from="11" data-upto="11" data-hot="loop model"><div class="diagram"></div><figcaption>The system after section 11. <code>MEMORY.md</code> goes into every prompt, and the agent rewrites it when you tell it something to keep.</figcaption></figure>
 
-<h2 id="summary"><span class="num">12</span>Summary</h2>
-<h3 id="architecture"><span class="num">12.1</span>What we built</h3>
-<p>One BAML program. It starts with one HTTP tool, writes code to answer questions, keeps the code worth keeping as tools, fixes them when they break, asks before it does anything risky, and remembers how you like to be talked to.</p>
-<figure class="grow" data-from="12" data-upto="11" data-hot=""><div class="diagram"></div><figcaption>Everything we built, step by step: the loop, tools, code mode, traces, the tool registry, saved chats, self-repair, approvals and memory. All of it runs in one <code>baml run main</code>.</figcaption></figure>
+<h2 id="secrets"><span class="num">12</span>Keep keys secret</h2>
+<h3 id="secrets-why"><span class="num">12.1</span>Don't paste keys into the chat</h3>
+<p>Let's give the agent a web search with <a href="https://exa.ai">Exa</a>. Exa needs an API key. The easy thing is to paste it into the chat, but then it's in the history. It goes to the model on every step, into every trace in Boundary Cloud, and into the chat's file. Check out <code>step-12-secrets</code>. Here's what we'd like:</p>
+<ol class="steps">
+  <li>The agent's code asks for a key by name: <code>host.secret("EXA_API_KEY")</code>. One new built-in tool.</li>
+  <li>If you haven't entered it yet, the loop pauses before running anything, the same way an approval does. The UI shows a password box.</li>
+  <li>The value is saved on the server, in <code>.data/secrets.json</code>. The browser and the prompt only ever see the name.</li>
+  <li>If the value turns up in a result or an error anyway, it's replaced with <code>[secret:EXA_API_KEY]</code> before the model sees it.</li>
+</ol>
+<p>Here's a real run. The agent writes the tool, then pauses for the key:</p>
+<figure>
+<div class="transcript" id="ts-secret">
+  <div class="ts-bar"><span class="dot"></span>adding Exa, with no key saved yet<span class="sp"></span><button type="button" class="btn" data-play="ts-secret">Replay</button></div>
+  <div class="ts-body">
+    <div class="t user">Can we add a tool to search the Exa API? Then search it for "BAML agent workshop" and give me the top 3.</div>
+    <div class="t step edit"><div class="t-h"><span class="k">create_tool</span>exa_search<span class="f">agent_tools/exa_search.baml</span></div>
+<x-code hl="8-11">
+/// Searches the web with the Exa API and returns the top results (title, url, date, short snippet). Needs EXA_API_KEY.
+function exa_search(query: string, num_results: int = 5) -> ExaResult[] {
+  let body: map<string, json> = { ... };
+  let resp = baml.http.send(
+    baml.http.Request.from_url("https://api.exa.ai/search")
+      .set_method("POST")
+      .set_headers({
+        "content-type": "application/json",
+        "x-api-key": host.secret("EXA_API_KEY"),
+      })
+      .set_body(baml.json.stringify(body))
+  );
+  ...
+}
+</x-code></div>
+    <div class="t res ok">saved exa_search(query: string, num_results: int = ...) -> ExaResult[]</div>
+    <div class="t step ask"><div class="t-h"><span class="k">needs a key</span>Searches Exa for the top 3 results on "BAML agent workshop".<span class="f">EXA_API_KEY</span></div>
+<x-code>
+function run() -> tools.ExaResult[] {
+  tools.exa_search("BAML agent workshop", num_results = 3)
+}
+</x-code></div>
+    <div class="t res wait">nothing ran. chat.pending = PendingApproval { id, code, tools: [], secrets: ["EXA_API_KEY"] } is saved with the chat, and the request ends. The browser shows a password box for EXA_API_KEY.</div>
+  </div>
+</div>
+<figcaption>A real run on <code>step-12-secrets</code>, with the tool's body shortened. The model wrote <code>host.secret("EXA_API_KEY")</code> because the prompt and the built-in tool's docs tell it to. It never asked you to paste the key.</figcaption>
+</figure>
+<p>What does the model see once the key is saved? To check, we asked it for a tool that sends the key to an echo server, which sends back every header it received:</p>
+<figure>
+<div class="transcript" id="ts-secret2">
+  <div class="ts-bar"><span class="dot"></span>the key goes out; the model gets its name back<span class="sp"></span><button type="button" class="btn" data-play="ts-secret2">Replay</button></div>
+  <div class="ts-body">
+    <div class="t user">Make a tool called echo_headers that sends a GET to https://postman-echo.com/headers with the header x-api-key set to my ECHO_API_KEY secret, and returns the headers the server saw. Then run it.</div>
+    <div class="t step edit"><div class="t-h"><span class="k">create_tool</span>echo_headers<span class="f">agent_tools/echo_headers.baml</span></div>
+<x-code hl="3,7">
+/// Sends a GET to postman-echo.com/headers with x-api-key set to the ECHO_API_KEY secret, ...
+function echo_headers() -> map<string, string> {
+    let key = host.secret("ECHO_API_KEY");
+    let resp = host.http_request(
+        "https://postman-echo.com/headers",
+        method = "GET",
+        headers = {"x-api-key": key},
+    );
+    ...
+}
+</x-code></div>
+    <div class="t step ask"><div class="t-h"><span class="k">needs a key</span>Runs the new echo_headers tool to see which headers the server received.<span class="f">ECHO_API_KEY</span></div></div>
+    <div class="t user answer">Saved ECHO_API_KEY<span class="req">PUT /api/secrets/ECHO_API_KEY, then POST /api/chat {"approval": "approve"}</span></div>
+    <div class="t res ok">{"host":"postman-echo.com","accept":"*/*","x-api-key":"[secret:ECHO_API_KEY]","x-forwarded-proto":"https","accept-encoding":"gzip, br"}</div>
+    <div class="t reply"><code>x-api-key</code> arrived at the server. Its value is masked here, so I never see the key itself. The key was sent to postman-echo.com, a third-party service that echoes it back. If it's a real production key rather than a test value, consider rotating it.</div>
+  </div>
+</div>
+<figcaption>A real run with a made-up test key. The server sent the real value and got it back in the response, but <code>run_code</code> swapped it for its name before the model saw the result. After the run, the value is only in <code>.data/secrets.json</code>: not in the chat's file, not in the server log.</figcaption>
+</figure>
+
+<h3 id="secrets-how"><span class="num">12.2</span>How it works</h3>
+<p>Step by step. Pick a case:</p>
+<figure>
+<div class="seq" id="seq-secret" style="--n:5" data-case="missing">
+<div class="dbar"><span class="seq-cases"><button type="button" class="btn" data-seq-case="missing" aria-pressed="true">first time: no key yet</button><button type="button" class="btn" data-seq-case="set">the key is already saved</button></span><span class="sp"></span><button type="button" class="btn" data-seq-step>Step</button><button type="button" class="btn" data-seq-play>Play</button></div>
+<p class="seq-read" aria-live="polite"></p>
+<div class="seq-heads"><div class="seq-head"><b>you</b><small>browser</small></div><div class="seq-head"><b>server</b><small>respond</small></div><div class="seq-head"><b>agent loop</b><small>run_agent</small></div><div class="seq-head"><b>sandbox</b><small>run_code</small></div><div class="seq-head"><b>secrets</b><small>secrets.json</small></div></div>
+<ol class="seq-rows">
+<li class="go" data-a="0" data-b="1" data-say="You ask for something that needs Exa."><span class="lbl"><code>POST { message: &quot;Search Exa for ...&quot; }</code></span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="2" data-say="Run the loop."><span class="lbl"><code>run_agent(chat.turns)</code></span><span class="arr"></span></li>
+<li class="self" data-a="2" data-b="2" data-say="The model writes code that calls tools.exa_search. Inside that tool: host.secret(&quot;EXA_API_KEY&quot;)."><span class="lbl">model: run_code calling <code>tools.exa_search</code></span><span class="arr"></span></li>
+<li class="go" data-a="2" data-b="4" data-say="Before running it, look for secret(&quot;...&quot;) in the code and in every tool it calls, and check which names are saved."><span class="lbl"><code>missing_secrets(code)</code></span><span class="arr"></span></li>
+<li class="back" data-a="4" data-b="2" data-case="set" data-say="The key is already saved, so nothing stops it."><span class="lbl"><code>EXA_API_KEY: saved</code></span><span class="arr"></span></li>
+<li class="go" data-a="2" data-b="3" data-case="set" data-say="The code runs."><span class="lbl"><code>run_code(code)</code></span><span class="arr"></span></li>
+<li class="back" data-a="4" data-b="2" data-case="missing" data-say="No key yet."><span class="lbl"><code>EXA_API_KEY: not set</code></span><span class="arr"></span></li>
+<li class="back" data-a="2" data-b="1" data-case="missing" data-say="Pause, exactly like an approval: nothing has run, and the step is saved with the chat."><span class="lbl"><code>PendingApproval { secrets: [&quot;EXA_API_KEY&quot;] }</code></span><span class="arr"></span></li>
+<li class="back" data-a="1" data-b="0" data-case="missing" data-say="The browser shows the code and a password box. Only the name came from the server."><span class="lbl">a password box</span><span class="arr"></span></li>
+<li class="band" data-case="missing" data-say=""><span class="lbl">the request is over</span><span class="arr"></span></li>
+<li class="go" data-a="0" data-b="1" data-case="missing" data-say="You paste the key. It goes straight to the server, never into the chat."><span class="lbl"><code>PUT /api/secrets/EXA_API_KEY { value }</code></span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="4" data-case="missing" data-say="It&#x27;s saved in .data/secrets.json, readable only by you."><span class="lbl">write, <code>chmod 600</code></span><span class="arr"></span></li>
+<li class="go" data-a="0" data-b="1" data-case="missing" data-say="Then the card resumes the paused step, like Approve."><span class="lbl"><code>POST { message: &quot;&quot;, approval: &quot;approve&quot; }</code></span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="4" data-case="missing" data-say="resolve_approval checks the step again before running it: approvals first, then secrets."><span class="lbl"><code>gate(step)</code> again</span><span class="arr"></span></li>
+<li class="back" data-a="4" data-b="1" data-case="missing" data-say="Now it&#x27;s there."><span class="lbl"><code>EXA_API_KEY: saved</code></span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="3" data-case="missing" data-say="So the saved code runs."><span class="lbl"><code>run_code(code)</code></span><span class="arr"></span></li>
+<li class="go" data-a="3" data-b="4" data-say="Inside the tool, host.secret reads the value from the file."><span class="lbl"><code>host.secret(&quot;EXA_API_KEY&quot;)</code></span><span class="arr"></span></li>
+<li class="back" data-a="4" data-b="3" data-say="The value only exists inside the running program."><span class="lbl">the value</span><span class="arr"></span></li>
+<li class="self" data-a="3" data-b="3" data-say="It goes to Exa in a header."><span class="lbl"><code>POST api.exa.ai  x-api-key: ...</code></span><span class="arr"></span></li>
+<li class="self" data-a="3" data-b="3" data-say="Before run_code returns, every saved value in the result or the error is replaced with [secret:EXA_API_KEY]. The trace gets the redacted copy too."><span class="lbl"><code>redact(result)</code></span><span class="arr"></span></li>
+<li class="back" data-a="3" data-b="2" data-case="set" data-say="The model gets the results. It never saw the key."><span class="lbl">3 results</span><span class="arr"></span></li>
+<li class="back" data-a="3" data-b="1" data-case="missing" data-say="The result is recorded in the history. It never had the key in it."><span class="lbl">3 results</span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="2" data-case="missing" data-say="The loop carries on from the history."><span class="lbl"><code>run_agent(chat.turns)</code></span><span class="arr"></span></li>
+<li class="back" data-a="2" data-b="1" data-say="The model sees the results and replies."><span class="lbl">reply</span><span class="arr"></span></li>
+<li class="back" data-a="1" data-b="0" data-say="Done."><span class="lbl">"Here are the top 3 ..."</span><span class="arr"></span></li>
+</ol>
+</div>
+<figcaption>One <code>run_code</code> step that needs a secret. The model only ever handles the name; the value goes from the password box to the file to the HTTP header.</figcaption>
+</figure>
+
+<p>The new built-in tool is one function. Its <code>///</code> docs are what the model reads in the prompt, the same as <code>http_request</code>:</p>
+<x-code file="baml_src/agent/secrets.baml" hl="4">
+/// Returns the API key or other secret the user saved under `name`, like "EXA_API_KEY".
+/// Write the name out as a string. If the user hasn't saved it yet, the run pauses and
+/// asks them. Never return or print the value: it shows up as [secret:NAME].
+function secret(name: string) -> string {
+    Secrets.load().values.get(name) ?? throw SecretMissing { name: name }
+}
+</x-code>
+<p>Which secrets does a program need? Like approvals, we read the source: <code>secret("NAME")</code> in the program, and in every saved tool it calls. That's why the docs ask for the name written out as a string.</p>
+<x-code file="baml_src/agent/secrets.baml" hl="2,4">
+function secrets_used(source: string, box: Toolbox) -> string[] {
+    let pattern = baml.regex.new(`\\bsecret\\s*\\(\\s*"([A-Za-z0-9_]+)"\\s*\\)`);
+    let bodies = [source].concat(
+        tools_called(source, box).map((t) -> { box.sources.get(t) ?? "" }),
+    );
+    ...
+}
+</x-code>
+<p>The check runs right next to the approval check, in one function, <code>gate</code>. A step can need both: approve <code>send_email</code>, then enter its key. Each pause is a <code>PendingApproval</code> saved with the chat, so the server can restart in between.</p>
+<x-code file="baml_src/agent/approvals.baml" hl="5,12">
+function gate(id: string, code: RunCode, box: Toolbox, approved: bool, emit: (UiEvent) -> void) -> PendingApproval? {
+    if (!approved) {
+        // ... tools that need approval: pause with an ApprovalRequested card
+    }
+    let missing = missing_secrets(code.code, box, Secrets.load());
+    if (missing.length() > 0) {
+        emit(SecretRequested { kind: "secret", id: id, why: code.why, code: code.code, names: missing });
+        return PendingApproval { id: id, code: code, tools: [], secrets: missing, approved: approved };
+    }
+    null
+}
+</x-code>
+<p>Last, <code>run_code</code> redacts what it returns. It's the function that the trace records, so Boundary Cloud gets the redacted copy too:</p>
+<x-code file="baml_src/agent/sandbox.baml" hl="1,7,10" diff="1">
++    let secrets = Secrets.load();
+     let out = await task catch_all (e) {
+         baml.panics.Cancelled => throw CodeRejected {
+             reason: `timed out after ${RUN_TIMEOUT_SECONDS}s`,
+         },
+         _ => throw CodeRejected {
+-            reason: `runtime error: ${e}`,
++            reason: secrets.redact(`runtime error: ${e}`),
+         },
+     };
++    secrets.redact(out)
+</x-code>
+<p>The browser gets three routes, and none of them returns a value: <code>GET /api/secrets</code> lists the names, <code>PUT /api/secrets/&lt;NAME&gt;</code> saves one, and <code>DELETE</code> removes it.</p>
+<x-term title="step-12-secrets">
+$ curl -s localhost:4321/api/secrets
+["ECHO_API_KEY"]
+$ ls -l .data/secrets.json
+-rw-------  1 you  staff  48 Dec  8 18:42 .data/secrets.json
+</x-term>
+<div class="call"><b>Is this safe?</b><p>Safer, not safe. The model never sees the key, and it never lands in the history or a trace. But the model's code runs in our process with the whole host package, so code that wanted to could still read <code>.data/secrets.json</code>. It's the same "pretend sandbox" as section 2.5. To close that, run the code somewhere that can't reach the file, and let <code>secret()</code> be the only way out.</p></div>
+
+<h3 id="secrets-try"><span class="num">12.3</span>Try it</h3>
+<ol class="steps">
+  <li>Get a free API key at <a href="https://exa.ai">exa.ai</a>.</li>
+  <li>Run <code>baml run main</code> and ask: "Can we add a tool to search the Exa API?"</li>
+  <li>When the card asks for <code>EXA_API_KEY</code>, paste the key and click <b>Save and continue</b>.</li>
+  <li>Open the <b>Secrets</b> tab: you'll see the name, never the value. Then look in the chat's file in <code>.data/chats/</code>: the key isn't there either.</li>
+</ol>
+<div class="check"><h4>Checkpoint: step 12</h4><ul>
+  <li>A secret is a name the code asks for. The value stays on the server.</li>
+  <li>A missing secret is a pause, the same as an approval.</li>
+  <li>Redact on the way out, in the function that the trace records.</li>
+</ul><p class="q">Pause here for questions.</p></div>
+<figure class="grow" data-from="12" data-upto="12" data-hot="sandbox" data-path="the key: browser secrets sandbox | never the model"><div class="diagram"></div><figcaption>The system after section 12. Values go from the password box to <code>.data/secrets.json</code> to the sandbox, and only names go anywhere else.</figcaption></figure>
+
+<h2 id="summary"><span class="num">13</span>Summary</h2>
+<h3 id="architecture"><span class="num">13.1</span>What we built</h3>
+<p>One BAML program. It starts with one HTTP tool, writes code to answer questions, keeps the code worth keeping as tools, fixes them when they break, asks before it does anything risky, remembers how you like to be talked to, and uses API keys without ever seeing them.</p>
+<figure class="grow" data-from="13" data-upto="12" data-hot=""><div class="diagram"></div><figcaption>Everything we built, step by step: the loop, tools, code mode, traces, the tool registry, saved chats, self-repair, approvals, memory and secrets. All of it runs in one <code>baml run main</code>.</figcaption></figure>
 <div class="scroll"><table>
 <thead><tr><th>File</th><th>What it holds</th></tr></thead>
 <tbody>
@@ -2003,6 +2185,7 @@ ${if (memory.trim() == "") { "(empty)" } else { memory }}
 <tr><td><code>baml_src/tools/http.baml</code></td><td><code>http_request</code>, the one built-in tool</td></tr>
 <tr><td><code>baml_src/tools/catalog.baml</code></td><td>Tool listings, built with reflection</td></tr>
 <tr><td><code>baml_src/agent/approvals.baml</code></td><td>Which tools need approval, and pausing for it</td></tr>
+<tr><td><code>baml_src/agent/secrets.baml</code></td><td>The secrets vault: <code>secret()</code>, which ones a program needs, and redaction</td></tr>
 <tr><td><code>baml_src/agent/memory.baml</code></td><td><code>MEMORY.md</code>: read on every step, rewritten by <code>update_memory</code></td></tr>
 <tr><td><code>baml_src/agent/program.baml</code></td><td><code>create_baml_program</code>, the one place code is compiled</td></tr>
 <tr><td><code>baml_src/chats.baml</code></td><td>Saved conversations, including a paused step</td></tr>
@@ -2011,7 +2194,7 @@ ${if (memory.trim() == "") { "(empty)" } else { memory }}
 <tr><td><code>dashboards/agent.html</code></td><td>The Boundary Cloud dashboard</td></tr>
 </tbody></table></div>
 
-<h3 id="known-issues"><span class="num">12.2</span>Known issues</h3>
+<h3 id="known-issues"><span class="num">13.2</span>Known issues</h3>
 <p>These apply to toolchain 0.27.0. The workshop code works around each one.</p>
 <div class="scroll"><table>
 <thead><tr><th>Issue</th><th>Workaround</th></tr></thead>
@@ -2327,6 +2510,7 @@ const ARCH = [
   "A fake mail API with a switch that changes it; the agent repairs its tool.",
   "Approvals: risky tools wait for your OK.",
   "Memory: a MEMORY.md the agent rewrites, read on every step.",
+  "Secrets: API keys the code asks for by name. The model never sees a value.",
 ];
 const arch = document.getElementById("arch");
 const archBar = document.getElementById("arch-bar");
@@ -2376,7 +2560,7 @@ reserve(archRead, ARCH.map((text, i) => () => {
 showArch(ARCH.length);
 
 /* the system so far: a copy of the overview at the end of each section, new parts in green */
-const SOFAR = ["chat UI", "model", "HTTP tool", "agent loop", "code mode", "traces", "tool registry", "saved chats", "self-repair", "approvals", "memory"];
+const SOFAR = ["chat UI", "model", "HTTP tool", "agent loop", "code mode", "traces", "tool registry", "saved chats", "self-repair", "approvals", "memory", "secrets"];
 const growing = [];
 document.querySelectorAll("figure.grow").forEach((fig) => {
   const upto = Number(fig.dataset.upto);

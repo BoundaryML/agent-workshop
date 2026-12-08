@@ -1,6 +1,6 @@
 // Tool listings for the UI and the prompt, built from each function's own signature and `///` docs.
 
-const BUILTIN_TOOLS: reflect.AnyFunction[] = [http_request];
+const BUILTIN_TOOLS: reflect.AnyFunction[] = [http_request, secret];
 
 class ToolInfo {
     name: string,
