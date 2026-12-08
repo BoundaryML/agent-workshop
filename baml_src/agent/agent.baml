@@ -1,6 +1,6 @@
 // An agent is just a while loop: ask the model for an action, run it, feed the result back.
 
-const MAX_STEPS = 10;
+const MAX_STEPS = 16;
 
 // The conversation, as the model sees it.
 class UserTurn {
@@ -40,9 +40,21 @@ function turn_text(t: Turn) -> string {
     }
 }
 
+// What the model's code can call: built-ins as host.*, saved tools as tools.*.
+function prompt_api(tools: Toolbox) -> string {
+    let saved = tools.functions();
+    let learned = if (saved.length() > 0) {
+        api_text("tools", saved)
+    } else {
+        "(no saved tools yet)"
+    };
+    `Built-in tools:\n\n${api_text("host", BUILTIN_TOOLS)}\n\nSaved tools:\n\n${learned}`
+}
+
 // Runs the loop until the model replies. Every action and result is appended to `history`.
 function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
-    let api = host_api();
+    //# Load the tools the agent has saved so far
+    let tools = Toolbox.load();
     let step = 0;
     while (step < MAX_STEPS) {
         step += 1;
@@ -51,7 +63,7 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
             kind: "status",
             text: `thinking (step ${step})`,
         });
-        let action = NextStep(history, api).action;
+        let action = NextStep(history, prompt_api(tools)).action;
         history.push(ActionTurn {
             kind: "action",
             action: action,
@@ -76,7 +88,10 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
                 kind: "status",
                 text: "running code",
             });
-            let (let ok, let output) = (true, run_code(code.code)) catch_all (e) {
+            let (let ok, let output) = (
+                true,
+                run_code(code.code, tools = tools.package),
+            ) catch_all (e) {
                 _ => (false, e.to_string()),
             };
             history.push(ResultTurn {
@@ -89,6 +104,51 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
                 id: id,
                 ok: ok,
                 output: output,
+            });
+        }
+        if let create: CreateTool = action {
+            //# Save a new tool; it is callable from the very next step
+            emit(ToolCall {
+                kind: "tool_call",
+                id: id,
+                name: "create_tool",
+                args: { "name": create.name },
+            });
+            let saved = save_tool(create.name, create.code) catch_all (e) {
+                _ => {
+                    let reason = `tool not saved: ${e}`;
+                    history.push(ResultTurn {
+                        kind: "result",
+                        ok: false,
+                        output: reason,
+                    });
+                    emit(ToolResult {
+                        kind: "tool_result",
+                        id: id,
+                        ok: false,
+                        output: reason,
+                    });
+                    continue;
+                },
+            };
+            emit(ToolResult {
+                kind: "tool_result",
+                id: id,
+                ok: true,
+                output: `saved ${saved.signature}`,
+            });
+            tools = Toolbox.load();
+            history.push(ResultTurn {
+                kind: "result",
+                ok: true,
+                output: `saved. Call it as tools.${saved.signature}`,
+            });
+            emit(ToolSaved {
+                kind: "tool_saved",
+                name: saved.name,
+                signature: saved.signature,
+                description: saved.description,
+                code: create.code,
             });
         }
     }

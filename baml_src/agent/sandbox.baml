@@ -30,14 +30,18 @@ function render_diagnostics(source: string, error: reflect.errors.CompilationErr
 }
 
 // The packages model code may use, by the name it imports them under.
-function sandbox_packages() -> map<string, reflect.Package> {
-    { "host": reflect.Package.current() }
+function sandbox_packages(tools: reflect.Package?) -> map<string, reflect.Package> {
+    let packages: map<string, reflect.Package> = { "host": reflect.Package.current() };
+    if let saved: reflect.Package = tools {
+        packages.set("tools", saved);
+    }
+    packages
 }
 
-function compile_run(source: string) -> reflect.AnyFunction {
+function compile_run(source: string, tools: reflect.Package?) -> reflect.AnyFunction {
     let pkg = reflect.Package.compile(
         { "run.baml": source },
-        packages = sandbox_packages(),
+        packages = sandbox_packages(tools),
     ) catch_all (e) {
         let c: reflect.errors.CompilationError => throw CodeRejected {
             reason: `compile error:\n${render_diagnostics(source, c)}`,
@@ -52,11 +56,11 @@ function compile_run(source: string) -> reflect.AnyFunction {
         }
 }
 
-// Compiles and runs `source`, returning run()'s result as JSON.
+// Compiles and runs `source`, returning run()'s result as JSON. `tools` mounts as `tools.*`.
 // The directive records every call as a span: its source, result, and error.
 /// baml:$trace=trace.span
-function run_code(source: string) -> string {
-    let run = compile_run(source);
+function run_code(source: string, tools: reflect.Package? = null) -> string {
+    let run = compile_run(source, tools);
     //# Run on its own green thread, with a watchdog that cancels it
     let task = spawn { baml.json.stringify(reflect.call_any(run, {})) };
     let watchdog = spawn {
@@ -109,4 +113,17 @@ test "run_code turns panics into errors" {
         CodeRejected => e.reason,
     };
     assert.contains(reason, "panic: IndexOutOfBounds")
+}
+
+test "run_code can call saved tools" {
+    let tools = reflect.Package.compile({ "triple.baml": `
+        /// Triples a number.
+        function triple(n: int) -> int {
+            n * 3
+        }
+    ` });
+    assert.equal(
+        run_code("function run() -> int { tools.triple(14) }", tools = tools),
+        "42",
+    )
 }
