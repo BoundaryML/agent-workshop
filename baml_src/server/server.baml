@@ -81,6 +81,8 @@ function route(req: baml.http.ServerRequest) -> baml.http.Response {
     match (req.method) {
         "GET" if path == "/" => serve_index(),
         "POST" if path == "/api/chat" => serve_chat(req),
+        "GET" if path == "/dashboard" => serve_dashboard(),
+        "POST" if path == "/dashboard/query" => dashboard_query(req.body),
         "GET" if path == "/api/tools" => json_response(list_tools()),
         "DELETE" if path.starts_with("/api/tools/") => {
             Toolbox.load().delete(path.replace("/api/tools/", ""));
