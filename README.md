@@ -39,11 +39,13 @@ Each step is a git tag. `git checkout step-5-code-mode` to catch up.
 | `step-2-ai-functions` | Clients, AI functions, structured output (`demos/ai_functions.baml`). |
 | `step-3-tools` | One built-in tool, `http_request`. `tools: [...]` turns an AI function into an agent. |
 | `step-4-agent-loop` | Our own while loop. The model picks an action from a union type. |
-| `step-5-code-mode` | The model writes BAML; `reflect.Package.compile` runs it against our functions. |
+| `step-5-code-mode` | The model writes BAML; `create_baml_program` compiles it against our functions. |
 | `step-6-observability` | Spans, `baml query`, and a Boundary Cloud dashboard (`dashboards/agent.html`). |
 | `step-7-dynamic-tools` | The agent saves tools to `agent_tools/`, lists them with reflection, and reuses them. |
 | `step-8-persistence` | Chats saved to `.data/chats/`, reopened after a restart. |
 | `step-9-self-repair` | A fake mail API with a switch that breaks saved tools; the agent repairs them. |
+| `step-10-approvals` | Tools marked "Ask me before it runs" pause the loop. The step is saved with the chat; the next request approves or denies it. |
+| `step-11-memory` | The agent keeps a `MEMORY.md` of how you like to be talked to, rewritten by an `update_memory` action and read on every step. |
 
 ## Try it
 
@@ -53,6 +55,8 @@ Each step is a git tag. `git checkout step-5-code-mode` to catch up.
 - Make yourself a tool that gets the current weather for any city (open-meteo, no key needed).
 - Save a tool named send_email(to, subject, body) that POSTs JSON to http://127.0.0.1:4321/mail/send, then email team@example.com today's top HN story.
 - Turn on "Require a User-Agent header" in the sidebar (or `curl -X PUT localhost:4321/mail/settings -d '{"require_user_agent": true}'`), then ask it to send another email. The tool fails, and the agent fixes it.
+- Tick "Ask me before it runs" on `send_email` in the Tools panel, and ask for an email again.
+- Tell it "from now on, talk to me concisely", open a new chat, and ask anything. Check the Memory tab, or `MEMORY.md`.
 - Add a tool that searches the web with Exa (set `EXA_API_KEY` before `baml run main`).
 - Add a tool that looks up a Rust crate on crates.io, then compare serde and tokio.
 
@@ -75,10 +79,19 @@ baml cloud dashboards create dashboards/agent.html --key agent --name "Agent act
 | `baml_src/agent/sandbox.baml` | Compiles and runs the model's code |
 | `baml_src/agent/toolbox.baml` | The agent's saved tools: load, validate, save, delete |
 | `baml_src/tools/` | The `http_request` tool and the reflection-based tool catalog |
-| `baml_src/chats.baml` | Saved conversations |
+| `baml_src/agent/approvals.baml` | Which tools need approval; pausing and resuming a step |
+| `baml_src/agent/program.baml` | `create_baml_program`, the one place code is compiled at runtime |
+| `baml_src/agent/memory.baml` | `MEMORY.md`: read on every step, rewritten by `update_memory` |
+| `baml_src/chats.baml` | Saved conversations, including a step paused for approval |
 | `baml_src/mail/mail.baml` | The fake mail API (`/mail/send`, `/mail/settings`); sent mail goes to `.data/outbox.jsonl` |
 | `web/index.html` | The whole UI, one file |
 | `dashboards/agent.html` | The Boundary Cloud dashboard |
+
+## Styling pages and dashboards
+
+The guide, the agent's chat UI, the examples and new dashboards all use one light,
+editorial look. [`AGENTS.md`](AGENTS.md#ui-styling) describes it, with tokens to paste. Open
+[`page/examples/dashboard.html`](page/examples/dashboard.html) to see a complete example.
 
 ## Known BAML issues this works around (toolchain 0.27.0)
 

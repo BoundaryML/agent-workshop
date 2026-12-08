@@ -1,8 +1,9 @@
 // Builds dist/workshop.html from workshop.src.html.
 //
 // Custom tags in the source:
-//   <x-code lang="baml|js|toml|sh|sql|text" file="path">raw code</x-code>
-//       highlighted at build time with Shiki and the canonical BAML grammar
+//   <x-code lang="baml|js|toml|sh|sql|text" file="path" hl="2,5-7">raw code</x-code>
+//   <x-code diff="1">: each line starts with "+", "-" or " "; lines get add/del classes.
+//       highlighted at build time with Shiki and the canonical BAML grammar; hl lines get a background
 //   <x-term title="...">lines</x-term>
 //       "$ cmd" lines are typed by the page's script, "# ..." lines are notes, the rest is output
 //   {{PIXEL_FONT}} {{LOGO_BLACK}} {{LOGO_WHITE}} {{TOC}}
@@ -16,38 +17,38 @@ import { createHighlighter } from "shiki";
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
-// BoundaryML brand, BAML lane: the Clover scale on a dark code surface.
+// Light code theme on a warm-grey surface (#F3F3F2), BAML purple for keywords.
 const theme = {
   name: "baml-brand",
-  type: "dark",
-  colors: { "editor.background": "#260B3D", "editor.foreground": "#FFFFFF" },
+  type: "light",
+  colors: { "editor.background": "#F3F3F2", "editor.foreground": "#282828" },
   tokenColors: [
-    { settings: { foreground: "#FFFFFF" } },
-    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#ABABA6", fontStyle: "italic" } },
-    { scope: ["string", "punctuation.definition.string"], settings: { foreground: "#E4D1FF" } },
+    { settings: { foreground: "#282828" } },
+    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#8A8784", fontStyle: "italic" } },
+    { scope: ["string", "punctuation.definition.string"], settings: { foreground: "#3D7A4A" } },
     {
       scope: ["constant.character.escape", "punctuation.section.interpolation", "punctuation.section.template"],
-      settings: { foreground: "#CAAAF2" },
+      settings: { foreground: "#AF3A03" },
     },
     {
       scope: ["keyword", "storage", "keyword.declaration", "keyword.control", "variable.language.self"],
-      settings: { foreground: "#CAAAF2" },
+      settings: { foreground: "#6D2EA3" },
     },
-    { scope: ["keyword.operator", "punctuation"], settings: { foreground: "#D6D6D2" } },
-    { scope: ["entity.name.function", "support.function"], settings: { foreground: "#FFFFFF", fontStyle: "bold" } },
+    { scope: ["keyword.operator", "punctuation"], settings: { foreground: "#6B6866" } },
+    { scope: ["entity.name.function", "support.function"], settings: { foreground: "#1E1E1E", fontStyle: "bold" } },
     {
       scope: ["entity.name.type", "support.type", "support.class", "entity.name.class"],
-      settings: { foreground: "#B484EA" },
+      settings: { foreground: "#0E6BA8" },
     },
     {
       scope: ["constant.numeric", "constant.language", "variable.other.enummember"],
-      settings: { foreground: "#CAAAF2" },
+      settings: { foreground: "#AF3A03" },
     },
     {
       scope: ["variable.parameter", "storage.type.annotation", "meta.attribute"],
-      settings: { foreground: "#F1E9FF" },
+      settings: { foreground: "#8F3F71" },
     },
-    { scope: ["support.other.namespace"], settings: { foreground: "#E4D1FF" } },
+    { scope: ["support.other.namespace"], settings: { foreground: "#0E6BA8" } },
   ],
 };
 
@@ -64,28 +65,49 @@ function dedent(block) {
   return lines.map((l) => l.slice(pad)).join("\n");
 }
 
-function highlight(highlighter, code, lang) {
+// "2,5-7" -> Set {2, 5, 6, 7}: 1-based line numbers to highlight.
+function lineSet(spec) {
+  const out = new Set();
+  for (const part of (spec ?? "").split(",").filter(Boolean)) {
+    const [a, b] = part.split("-").map(Number);
+    for (let i = a; i <= (b ?? a); i++) out.add(i);
+  }
+  return out;
+}
+
+// One <span class="ln"> per line, so lines can be highlighted with a background.
+function highlight(highlighter, code, lang, hl = new Set(), marks = []) {
   const lines = highlighter.codeToTokensBase(code, { lang: LANGS[lang] ?? "text", theme: "baml-brand" });
   return lines
-    .map((line) =>
-      line
+    .map((line, i) => {
+      const body = line
         .map((t) => {
           const style = [`color:${t.color}`];
           if (t.fontStyle & 1) style.push("font-style:italic");
           if (t.fontStyle & 2) style.push("font-weight:600");
           return `<span style="${style.join(";")}">${escapeHtml(t.content)}</span>`;
         })
-        .join(""),
-    )
-    .join("\n");
+        .join("");
+      const mark = { "+": " add", "-": " del" }[marks[i]] ?? "";
+      return `<span class="ln${hl.has(i + 1) ? " hl" : ""}${mark}">${body || " "}</span>`;
+    })
+    .join("");
 }
 
 function codeBlock(highlighter, attrs, body) {
   const a = attrsOf(attrs);
   const head = a.file ? `<div class="code-file">${escapeHtml(a.file)}</div>` : "";
-  const code = highlight(highlighter, dedent(body), a.lang ?? "baml");
-  const cls = a.lang === "text" ? "code prose" : "code";
-  return `<figure class="${cls}">${head}<pre><code>${code}</code></pre></figure>`;
+  const hl = lineSet(a.hl);
+  let text = dedent(body);
+  let marks = [];
+  if (a.diff) {
+    const lines = text.split("\n");
+    marks = lines.map((l) => l[0]);
+    text = lines.map((l) => l.slice(1)).join("\n");
+  }
+  const code = highlight(highlighter, text, a.lang ?? "baml", hl, marks);
+  const prose = a.lang === "text" ? " prose" : "";
+  return `<figure class="code${prose}${hl.size ? " has-hl" : ""}${a.diff ? " diff" : ""}">${head}<pre><code>${code}</code></pre></figure>`;
 }
 
 function termBlock(attrs, body) {

@@ -24,6 +24,11 @@ $ baml run -e 'compile_and_call()'
 </x-term>
 ```
 
+- `x-code` takes an optional `hl="2,5-7"` to put a background on those lines, to point the reader
+  at what changed or matters.
+- `x-code diff="1"` renders a diff: start each line with `+`, `-` or a space, at column 0.
+- `<div class="transcript" id="...">` replays a chat one `.t` message at a time (`user`, `note`,
+  `step` / `step edit` / `step ask`, `res ok|err|wait`, `reply`) when it scrolls into view.
 - `x-code` is highlighted at build time with Shiki and the canonical BAML grammar
   (`@boundaryml/baml-grammar`). `lang` is `baml` (default), `js`, `toml`, `sh`, `sql`, or `text`.
 - `x-term` lines starting with `$ ` are typed out when the terminal scrolls into view, lines
@@ -31,8 +36,13 @@ $ baml run -e 'compile_and_call()'
 - Headings `<h2 id="..."><span class="num">N</span>Title</h2>` and `h3` build the contents rail.
 - The output must be ASCII: write `&eacute;`, `&rarr;`, and so on. The build fails otherwise.
 
-Styling follows the BoundaryML brand, BAML lane (Clover scale, Lexend, Geist, Geist Pixel
-Square). The logos in `assets/` are unmodified files from BoundaryML/brand.
+Styling is light mode only (the page ignores the OS dark setting) and follows a research-blog look:
+sans body text with serif headings, figures on pale grey rounded panels with white nodes and pastel fills, small
+sans captions numbered "Figure N", and code on a light warm-grey surface. Links and code keywords use
+BAML purple. The logos in `assets/` are unmodified files from BoundaryML/brand.
+
+To preview locally after a build: `python3 -m http.server 8765 --directory dist`, then open
+http://localhost:8765/workshop.html.
 
 ## Publishing
 
