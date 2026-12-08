@@ -40,15 +40,19 @@ function turn_text(t: Turn) -> string {
     }
 }
 
-// What the model's code can call: built-ins as host.*, saved tools as tools.*.
+// What the model's code can call: built-ins as host.*, in full, and saved tools as tools.*,
+// one line each. Their docs and classes stay out of the prompt until host.describe asks.
 function prompt_api(tools: Toolbox) -> string {
-    let saved = tools.functions();
-    let learned = if (saved.length() > 0) {
-        api_text("tools", saved)
+    let saved = tools.functions().map((f) -> {
+        let sig = reflect.signature(f);
+        `tools.${signature_line(sig)}  // ${summary(sig.docstring ?? "")}`
+    });
+    let learned = if (saved) {
+        saved.join("\n")
     } else {
         "(no saved tools yet)"
     };
-    `Built-in tools:\n\n${api_text("host", BUILTIN_TOOLS)}\n\nSaved tools:\n\n${learned}`
+    `Built-in tools:\n\n${api_text("host", builtin_tools())}\n\nSaved tools (host.describe("tools.<name>") shows one in full):\n\n${learned}`
 }
 
 // Runs the loop until the model replies. Every action and result is appended to `history`.
