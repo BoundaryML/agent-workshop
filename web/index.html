@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAML agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  /* Light, editorial: the same tokens as the guide (see AGENTS.md, "UI styling"). */
+  :root {
+    color-scheme: light;
+    --bg: #FFFFFF; --panel: #F9F9F9; --panel2: #F5F5F4; --line: #E6E6E4; --node: #D4D4D2;
+    --fg: #1E1E1E; --body: #282828; --muted: #6B6866; --faint: #969696; --accent: #6D2EA3;
+    --blue: #E3F2FB; --blue-b: #83C8F0; --blue-t: #15577A;
+    --lime: #F1F8DC; --lime-b: #B9D96A; --lime-t: #4D6414;
+    --yellow: #FDF2C7; --yellow-b: #E9C85A; --yellow-t: #5A4300;
+    --good: #3E7A2E; --bad: #C0321F; --code-bg: #F3F3F2;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 6px rgba(0,0,0,.04);
+    --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --sans: "Geist", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--body); font: 14.5px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  .app { display: grid; grid-template-columns: 248px 1fr 360px; height: 100vh; }
+  aside, .right { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .right { border-right: 0; border-left: 1px solid var(--line); }
+  .brand { padding: 20px 18px 18px; display: flex; align-items: center; gap: 10px; font: 500 14px/1.2 var(--sans); color: var(--fg); }
+  .logo { height: 24px; width: auto; flex: none; color: var(--fg); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button.new { margin: 0 12px 14px; padding: 9px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; text-align: left; font-weight: 500; color: var(--fg); }
+  button.new:hover { border-color: var(--accent); color: var(--accent); }
+  .section { padding: 8px 18px 6px; color: var(--faint); font: 500 11px/1 var(--sans); text-transform: uppercase; letter-spacing: .06em; }
+  .chats { overflow: auto; padding: 0 8px 12px; flex: 1; }
+  .chat-item { padding: 7px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
+  .chat-item:hover { background: var(--panel2); color: var(--fg); }
+  .chat-item.on { background: var(--bg); color: var(--fg); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); }
+  .hint { color: var(--muted); font-size: 12.5px; padding: 6px 18px; }
+  .pane .hint, .card .hint { padding-left: 0; padding-right: 0; }
+
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 28px; border-bottom: 1px solid var(--line); }
+  header h1 { font: 600 18px/1.3 var(--serif); margin: 0; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--node); }
+  .busy .dot { background: var(--accent); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .log { flex: 1; overflow: auto; padding: 28px max(28px, calc((100% - 820px) / 2)); display: flex; flex-direction: column; gap: 14px; }
+  .log > * { flex-shrink: 0; }
+  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 480px; }
+  .empty h2 { color: var(--fg); font: 500 30px/1.2 var(--serif); letter-spacing: -.01em; margin: 0 0 8px; }
+  .suggest { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 22px; }
+  .suggest button { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; color: var(--fg); font-size: 13px; }
+  .suggest button:hover { border-color: var(--accent); color: var(--accent); }
+  .msg { max-width: 760px; padding: 10px 14px; border-radius: 14px; }
+  .msg.user { align-self: flex-end; background: var(--blue); color: var(--blue-t); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+  .msg.bot { align-self: flex-start; padding: 2px 2px; color: var(--fg); font-size: 15px; line-height: 1.65; }
+  .msg.bot p:first-child { margin-top: 0; } .msg.bot p:last-child { margin-bottom: 0; }
+  .msg.bot a { color: var(--fg); text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent); text-underline-offset: 3px; }
+  .msg.bot a:hover { color: var(--accent); }
+  .msg.bot code { font: .86em var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .msg.bot pre code { background: none; padding: 0; }
+  .msg.bot table { border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .msg.bot th { font: 500 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); text-align: left; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
+  .msg.bot td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .msg.err { align-self: flex-start; background: #FDECEA; border: 1px solid #F3C4BC; color: var(--bad); white-space: pre-wrap; font: 12.5px/1.5 var(--mono); }
+  .card { align-self: flex-start; width: min(760px, 100%); background: var(--bg); border: 1.4px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .card > summary { list-style: none; cursor: pointer; padding: 9px 12px; display: flex; gap: 10px; align-items: center; }
+  .card > summary::-webkit-details-marker { display: none; }
+  .badge { flex: none; font: 500 11px/1 var(--mono); padding: 4px 7px; border-radius: 5px; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+  .badge.code { color: var(--muted); }
+  .badge.new { background: var(--lime); color: var(--lime-t); border-color: var(--lime-b); }
+  .card .title { flex: 1; color: var(--body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge.new + .title { font: 12.5px/1.86 var(--mono); }
+  .state { font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .state.ok { color: var(--good); } .state.fail { color: var(--bad); }
+  .card .body { border-top: 1px solid var(--line); padding: 10px 12px 12px; display: grid; gap: 8px; background: var(--panel); }
+  .label { font: 500 11px/1 var(--sans); color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+  pre { margin: 0; background: var(--code-bg); border: 0; border-radius: 8px; padding: 10px 12px; overflow: auto; max-height: 360px; font: 12.5px/1.55 var(--mono); white-space: pre; color: var(--body); }
+  pre.wrap { white-space: pre-wrap; word-break: break-word; }
+  pre code.hljs { background: transparent; color: var(--body); padding: 0; }
+  .composer { padding: 14px max(28px, calc((100% - 820px) / 2)) 22px; }
+  .box { display: flex; gap: 10px; background: var(--bg); border: 1px solid var(--node); border-radius: 14px; padding: 8px 8px 8px 14px; box-shadow: var(--shadow); }
+  .box:focus-within { border-color: var(--accent); }
+  textarea { flex: 1; resize: none; background: transparent; border: 0; outline: 0; color: var(--fg); font: inherit; min-height: 24px; max-height: 160px; padding-top: 6px; }
+  textarea::placeholder { color: var(--faint); }
+  .send { background: var(--fg); border: 0; border-radius: 999px; padding: 8px 18px; color: #fff; font-weight: 500; }
+  .send:hover { background: var(--accent); }
+  .send:disabled { opacity: .35; cursor: default; background: var(--fg); }
+
+  .tabs { display: flex; gap: 4px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .tab { flex: 1; padding: 7px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500; }
+  .tab:hover { color: var(--fg); }
+  .tab.on { background: var(--fg); border-color: var(--fg); color: #fff; }
+  .pane { flex: 1; overflow: auto; padding: 12px; display: none; }
+  .pane.on { display: block; }
+  .tool { border: 1.4px solid var(--node); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--bg); box-shadow: var(--shadow); }
+  .tool .head { display: flex; align-items: center; gap: 8px; }
+  .tool .name { font: 500 13px/1.3 var(--mono); color: var(--fg); flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .tool .sig { font: 11.5px/1.45 var(--mono); color: var(--muted); margin-top: 4px; word-break: break-word; }
+  .tool .desc { font-size: 13px; margin-top: 6px; color: var(--body); }
+  .tool.fresh { background: var(--lime); border-color: var(--lime-b); }
+  .tag { flex: none; font: 500 10.5px/16px var(--sans); padding: 0 7px; border-radius: 999px; background: var(--panel2); color: var(--muted); }
+  .tag.agent { background: var(--bg); color: var(--lime-t); box-shadow: inset 0 0 0 1px var(--lime-b); }
+  .del { background: none; border: 0; color: var(--faint); padding: 0 4px; }
+  .del:hover { color: var(--bad); }
+  .act { display: grid; grid-template-columns: 62px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  .act time { color: var(--faint); font: 11px/1.6 var(--mono); }
+  .act .k { font: 500 11px var(--mono); color: var(--accent); margin-right: 6px; }
+  @media (max-width: 1100px) { .app { grid-template-columns: 1fr; } aside, .right { display: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><svg class="logo" aria-label="BAML" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 356 422" fill="currentColor"><path d="M 356 45.46 L 356 76.63 C 356 77.22 355.52 77.7 354.92 77.7 L 334.83 77.7 C 334.24 77.7 333.75 78.19 333.75 78.78 L 333.75 87.74 C 333.75 88.33 333.27 88.81 332.68 88.81 L 312.58 88.81 C 311.98 88.81 311.5 89.3 311.5 89.89 L 311.5 176.58 C 311.5 177.17 311.98 177.65 312.58 177.65 L 332.68 177.65 C 333.27 177.65 333.75 178.14 333.75 178.73 L 333.75 187.68 C 333.75 188.27 334.24 188.76 334.83 188.76 L 343.8 188.76 C 344.39 188.76 344.88 189.24 344.88 189.83 L 344.88 221 C 344.88 221.59 344.39 222.07 343.8 222.07 L 334.83 222.07 C 334.24 222.07 333.75 222.56 333.75 223.15 L 333.75 243.21 C 333.75 243.8 333.27 244.28 332.68 244.28 L 323.7 244.28 C 323.11 244.28 322.62 244.77 322.62 245.36 L 322.62 254.32 C 322.62 254.91 322.14 255.39 321.55 255.39 L 301.45 255.39 C 300.86 255.39 300.38 255.88 300.38 256.46 L 300.38 265.43 C 300.38 266.02 299.89 266.5 299.3 266.5 L 279.21 266.5 C 278.61 266.5 278.13 266.98 278.13 267.57 L 278.13 276.53 C 278.13 277.12 277.64 277.6 277.05 277.6 L 256.96 277.6 C 256.37 277.6 255.88 277.12 255.88 276.53 L 255.88 256.47 C 255.88 255.88 256.37 255.39 256.96 255.39 L 265.93 255.39 C 266.52 255.39 267.01 254.91 267.01 254.32 L 267.01 245.36 C 267.01 244.77 267.49 244.29 268.09 244.29 L 277.06 244.29 C 277.65 244.29 278.14 243.8 278.14 243.21 L 278.14 234.26 C 278.14 233.67 278.62 233.18 279.21 233.18 L 299.3 233.18 C 299.9 233.18 300.38 232.7 300.38 232.11 L 300.38 223.15 C 300.38 222.56 300.87 222.07 301.46 222.07 L 310.43 222.07 C 311.02 222.07 311.51 221.59 311.51 221 L 311.51 212.05 C 311.51 211.45 311.02 210.97 310.43 210.97 L 301.46 210.97 C 300.87 210.97 300.38 211.45 300.38 212.05 L 300.38 221 C 300.38 221.59 299.9 222.07 299.3 222.07 L 279.21 222.07 C 278.62 222.07 278.14 222.56 278.14 223.15 L 278.14 232.11 C 278.14 232.7 277.65 233.18 277.06 233.18 L 268.09 233.18 C 267.49 233.18 267.01 233.67 267.01 234.26 L 267.01 243.21 C 267.01 243.8 266.52 244.29 265.93 244.29 L 234.71 244.29 C 234.12 244.29 233.63 244.77 233.63 245.36 L 233.63 254.32 C 233.63 254.91 233.14 255.39 232.55 255.39 L 212.46 255.39 C 211.87 255.39 211.38 255.88 211.38 256.47 L 211.38 265.43 C 211.38 266.02 210.9 266.5 210.3 266.5 L 190.21 266.5 C 189.62 266.5 189.14 266.99 189.14 267.58 L 189.14 276.54 C 189.14 277.13 188.65 277.61 188.06 277.61 L 167.97 277.61 C 167.38 277.61 166.89 278.1 166.89 278.69 L 166.89 287.64 C 166.89 288.23 166.41 288.72 165.81 288.72 L 156.84 288.72 C 156.25 288.72 155.76 289.2 155.76 289.79 L 155.76 298.75 C 155.76 299.34 155.28 299.83 154.68 299.83 L 145.71 299.83 C 145.12 299.83 144.64 300.31 144.64 300.9 L 144.64 309.86 C 144.64 310.45 144.15 310.94 143.56 310.94 L 134.59 310.94 C 133.99 310.94 133.51 311.42 133.51 312.01 L 133.51 320.96 C 133.51 321.55 133.02 322.04 132.43 322.04 L 101.21 322.04 C 100.62 322.04 100.13 322.52 100.13 323.11 L 100.13 332.07 C 100.13 332.66 99.65 333.15 99.05 333.15 L 78.96 333.15 C 78.37 333.15 77.89 333.63 77.89 334.22 L 77.89 343.18 C 77.89 343.77 77.4 344.26 76.81 344.26 L 67.84 344.26 C 67.24 344.26 66.76 344.74 66.76 345.33 L 66.76 376.5 C 66.76 377.09 66.27 377.57 65.68 377.57 L 56.71 377.57 C 56.11 377.57 55.63 378.06 55.63 378.65 L 55.63 387.6 C 55.63 388.2 55.14 388.68 54.55 388.68 L 45.58 388.68 C 44.99 388.68 44.5 389.16 44.5 389.75 L 44.5 398.71 C 44.5 399.3 44.02 399.79 43.43 399.79 L 34.45 399.79 C 33.86 399.79 33.38 400.27 33.38 400.86 L 33.38 409.82 C 33.38 410.41 32.89 410.89 32.3 410.89 L 23.32 410.89 C 22.73 410.89 22.25 411.38 22.25 411.97 L 22.25 420.93 C 22.25 421.52 21.76 422 21.17 422 L 1.08 422 C 0.48 422 0 421.52 0 420.93 L 0 400.87 C 0 400.28 0.48 399.79 1.08 399.79 L 10.05 399.79 C 10.64 399.79 11.13 399.31 11.13 398.72 L 11.13 389.77 C 11.13 389.17 11.61 388.69 12.21 388.69 L 21.18 388.69 C 21.77 388.69 22.26 388.2 22.26 387.61 L 22.26 378.66 C 22.26 378.06 22.74 377.58 23.34 377.58 L 32.3 377.58 C 32.89 377.58 33.38 377.1 33.38 376.5 L 33.38 356.44 C 33.38 355.84 33.87 355.36 34.46 355.36 L 43.43 355.36 C 44.02 355.36 44.51 354.88 44.51 354.29 L 44.51 334.23 C 44.51 333.64 44.02 333.15 43.43 333.15 L 34.46 333.15 C 33.87 333.15 33.38 333.64 33.38 334.23 L 33.38 354.29 C 33.38 354.88 32.89 355.36 32.3 355.36 L 23.34 355.36 C 22.74 355.36 22.26 355.84 22.26 356.44 L 22.26 376.5 C 22.26 377.1 21.77 377.58 21.18 377.58 L 1.08 377.58 C 0.49 377.58 0 377.1 0 376.5 L 0 356.44 C 0 355.84 0.49 355.36 1.08 355.36 L 10.06 355.36 C 10.65 355.36 11.13 354.88 11.13 354.29 L 11.13 312.02 C 11.13 311.43 11.62 310.95 12.21 310.95 L 21.19 310.95 C 21.78 310.95 22.26 310.46 22.26 309.87 L 22.26 289.82 C 22.26 289.22 22.75 288.74 23.34 288.74 L 43.43 288.74 C 44.02 288.74 44.51 288.25 44.51 287.66 L 44.51 278.71 C 44.51 278.11 45 277.63 45.59 277.63 L 54.56 277.63 C 55.15 277.63 55.64 277.14 55.64 276.55 L 55.64 212.08 C 55.64 211.49 55.15 211 54.56 211 L 23.34 211 C 22.75 211 22.26 210.52 22.26 209.93 L 22.26 189.87 C 22.26 189.27 21.78 188.79 21.19 188.79 L 12.21 188.79 C 11.62 188.79 11.13 188.3 11.13 187.71 L 11.13 145.45 C 11.13 144.86 11.62 144.37 12.21 144.37 L 32.3 144.37 C 32.89 144.37 33.38 144.86 33.38 145.45 L 33.38 154.4 C 33.38 155 33.87 155.48 34.46 155.48 L 43.43 155.48 C 44.02 155.48 44.51 155.96 44.51 156.55 L 44.51 165.51 C 44.51 166.1 45 166.58 45.59 166.58 L 65.68 166.58 C 66.27 166.58 66.76 167.07 66.76 167.66 L 66.76 176.62 C 66.76 177.21 67.24 177.69 67.84 177.69 L 76.81 177.69 C 77.4 177.69 77.89 177.21 77.89 176.62 L 77.89 167.66 C 77.89 167.07 78.37 166.58 78.96 166.58 L 99.05 166.58 C 99.65 166.58 100.13 166.1 100.13 165.51 L 100.13 156.55 C 100.13 155.96 100.62 155.48 101.21 155.48 L 132.43 155.48 C 133.02 155.48 133.51 155 133.51 154.4 L 133.51 145.45 C 133.51 144.86 133.99 144.37 134.59 144.37 L 165.81 144.37 C 166.4 144.37 166.88 143.89 166.88 143.29 L 166.88 134.34 C 166.88 133.75 167.37 133.26 167.96 133.26 L 176.93 133.26 C 177.52 133.26 178.01 132.78 178.01 132.18 L 178.01 123.23 C 178.01 122.64 178.49 122.16 179.09 122.16 L 199.18 122.16 C 199.78 122.16 200.26 121.67 200.26 121.08 L 200.26 112.12 C 200.26 111.53 200.75 111.05 201.34 111.05 L 221.43 111.05 C 222.02 111.05 222.51 110.56 222.51 109.97 L 222.51 89.91 C 222.51 89.32 222.99 88.84 223.59 88.84 L 232.55 88.84 C 233.14 88.84 233.63 88.36 233.63 87.77 L 233.63 56.6 C 233.63 56.01 233.14 55.52 232.55 55.52 L 201.34 55.52 C 200.75 55.52 200.26 55.04 200.26 54.45 L 200.26 45.49 C 200.26 44.9 199.78 44.41 199.18 44.41 L 179.09 44.41 C 178.49 44.41 178.01 43.93 178.01 43.34 L 178.01 23.28 C 178.01 22.69 178.49 22.21 179.09 22.21 L 232.55 22.21 C 233.14 22.21 233.63 22.69 233.63 23.28 L 233.63 32.24 C 233.63 32.83 234.12 33.32 234.71 33.32 L 243.68 33.32 C 244.27 33.32 244.76 32.83 244.76 32.24 L 244.76 12.18 C 244.76 11.59 245.25 11.11 245.84 11.11 L 265.93 11.11 C 266.52 11.11 267.01 10.62 267.01 10.04 L 267.01 1.07 C 267.01 0.48 267.49 0 268.09 0 L 299.3 0 C 299.9 0 300.38 0.48 300.38 1.07 L 300.38 10.04 C 300.38 10.62 300.87 11.11 301.46 11.11 L 321.55 11.11 C 322.14 11.11 322.63 11.59 322.63 12.18 L 322.63 21.14 C 322.63 21.73 323.11 22.21 323.71 22.21 L 332.68 22.21 C 333.27 22.21 333.76 22.7 333.76 23.29 L 333.76 43.35 C 333.76 43.94 334.24 44.43 334.84 44.43 L 354.92 44.39 C 355.52 44.39 356 44.87 356 45.46 Z M 356 45.46"/></svg>BAML agent</div>
+    <button class="new" id="new">+ New chat</button>
+    <div class="section">Chats</div>
+    <div class="chats" id="chats"></div>
+  </aside>
+
+  <main>
+    <header>
+      <h1 id="title">New chat</h1>
+      <span class="pill" id="pill"><span class="dot"></span><span id="pilltext">idle</span></span>
+    </header>
+    <div class="log" id="log"></div>
+    <div class="composer">
+      <div class="box">
+        <textarea id="input" rows="1" placeholder="Ask anything, or teach me a new tool..."></textarea>
+        <button class="send" id="send">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="right">
+    <div class="tabs">
+      <button class="tab on" data-pane="tools">Tools</button>
+      <button class="tab" data-pane="activity">Activity</button>
+    </div>
+    <div class="pane on" id="pane-tools"></div>
+    <div class="pane" id="pane-activity"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const SUGGESTIONS = [
+  "What are the top 5 stories on Hacker News right now?",
+  "Compare pikachu and charizard",
+  "Save a tool that gets the top Hacker News stories",
+  "Send an email to my team with today's top HN story",
+];
+
+let chatId = newId();
+let busy = false;
+const cards = new Map();
+let freshTool = null;
+
+function newId() { return Math.random().toString(36).slice(2, 10); }
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function markdown(text) {
+  return DOMPurify.sanitize(marked.parse(text || ""));
+}
+
+function codeBlock(code, lang) {
+  const pre = el("pre");
+  const c = el("code", lang ? `language-${lang}` : "");
+  c.textContent = code.trim();
+  pre.appendChild(c);
+  if (lang) hljs.highlightElement(c);
+  return pre;
+}
+
+function pretty(output) {
+  try { return JSON.stringify(JSON.parse(output), null, 2); } catch { return output; }
+}
+
+function scroll() { const l = $("log"); l.scrollTop = l.scrollHeight; }
+
+function setBusy(on, text) {
+  busy = on;
+  $("pill").classList.toggle("busy", on);
+  $("pilltext").textContent = text || (on ? "working" : "idle");
+  $("send").disabled = on;
+}
+
+function showEmpty() {
+  const log = $("log");
+  log.innerHTML = "";
+  const box = el("div", "empty");
+  box.appendChild(el("h2", "", "What should we build?"));
+  box.appendChild(el("div", "", "A chatbot that writes, saves, and reuses its own tools. All in BAML."));
+  const s = el("div", "suggest");
+  for (const q of SUGGESTIONS) {
+    const b = el("button", "", q);
+    b.onclick = () => send(q);
+    s.appendChild(b);
+  }
+  box.appendChild(s);
+  log.appendChild(box);
+}
+
+function clearEmpty() { const e = document.querySelector(".empty"); if (e) e.remove(); }
+
+function addCard(id, badgeClass, badge, title, sections) {
+  const d = el("details", "card");
+  const s = el("summary");
+  s.appendChild(el("span", `badge ${badgeClass}`, badge));
+  s.appendChild(el("span", "title", title));
+  const state = el("span", "state", "running...");
+  s.appendChild(state);
+  d.appendChild(s);
+  const body = el("div", "body");
+  for (const [label, node] of sections) {
+    body.appendChild(el("div", "label", label));
+    body.appendChild(node);
+  }
+  d.appendChild(body);
+  $("log").appendChild(d);
+  cards.set(id, { d, body, state });
+}
+
+function finishCard(id, ok, output) {
+  const c = cards.get(id);
+  if (!c) return;
+  c.state.textContent = ok ? "done" : "failed";
+  c.state.className = `state ${ok ? "ok" : "fail"}`;
+  c.body.appendChild(el("div", "label", ok ? "Result" : "Error"));
+  const p = codeBlock(pretty(output), ok ? "json" : "");
+  p.classList.add("wrap");
+  c.body.appendChild(p);
+  if (!ok) c.d.open = true;
+}
+
+function activity(kind, text) {
+  const row = el("div", "act");
+  row.appendChild(el("time", "", new Date().toLocaleTimeString([], { hour12: false })));
+  const t = el("div");
+  t.appendChild(el("span", "k", kind));
+  t.appendChild(document.createTextNode(text));
+  row.appendChild(t);
+  $("pane-activity").prepend(row);
+}
+
+function render(ev) {
+  clearEmpty();
+  switch (ev.kind) {
+    case "user": {
+      $("log").appendChild(el("div", "msg user", ev.text));
+      break;
+    }
+    case "status": {
+      setBusy(true, ev.text);
+      activity("status", ev.text);
+      break;
+    }
+    case "reply": {
+      const m = el("div", "msg bot");
+      m.innerHTML = markdown(ev.text);
+      $("log").appendChild(m);
+      activity("reply", ev.text.slice(0, 80));
+      break;
+    }
+    case "error": {
+      $("log").appendChild(el("div", "msg err", ev.message));
+      activity("error", ev.message.slice(0, 120));
+      break;
+    }
+    case "tool_call": {
+      const args = JSON.stringify(ev.args ?? {}, null, 2);
+      addCard(ev.id, "", ev.name, compactArgs(ev.args), [["Arguments", codeBlock(args, "json")]]);
+      activity("tool", `${ev.name}(${compactArgs(ev.args)})`);
+      break;
+    }
+    case "tool_result":
+    case "code_result": {
+      finishCard(ev.id, ev.ok, ev.output);
+      activity(ev.ok ? "ok" : "failed", ev.output.slice(0, 80));
+      break;
+    }
+    case "code": {
+      addCard(ev.id, "code", "run_code", ev.why, [["BAML", codeBlock(ev.code, "typescript")]]);
+      activity("code", ev.why);
+      break;
+    }
+    case "tool_saved": {
+      const d = el("details", "card");
+      const s = el("summary");
+      s.appendChild(el("span", "badge new", "new tool"));
+      s.appendChild(el("span", "title", ev.signature));
+      s.appendChild(el("span", "state ok", "saved"));
+      d.appendChild(s);
+      const body = el("div", "body");
+      body.appendChild(el("div", "label", "Description"));
+      body.appendChild(el("div", "", ev.description || "(no docstring)"));
+      body.appendChild(el("div", "label", "Source"));
+      body.appendChild(codeBlock(ev.code, "typescript"));
+      d.appendChild(body);
+      $("log").appendChild(d);
+      freshTool = ev.name;
+      activity("learned", ev.signature);
+      loadTools();
+      break;
+    }
+  }
+  scroll();
+}
+
+function compactArgs(args) {
+  if (!args || typeof args !== "object") return "";
+  return Object.entries(args).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ");
+}
+
+async function send(text) {
+  text = (text ?? $("input").value).trim();
+  if (!text || busy) return;
+  $("input").value = "";
+  autosize();
+  render({ kind: "user", text });
+  if ($("title").textContent === "New chat") $("title").textContent = text.slice(0, 60);
+  setBusy(true, "sending");
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, message: text }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const frame = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("data: ")) render(JSON.parse(line.slice(6)));
+        }
+      }
+    }
+  } catch (e) {
+    render({ kind: "error", message: String(e.message || e) });
+  } finally {
+    setBusy(false);
+    loadChats();
+    loadTools();
+  }
+}
+
+async function getJson(url) {
+  const res = await fetch(url);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function loadTools() {
+  const pane = $("pane-tools");
+  let tools;
+  try { tools = await getJson("/api/tools"); } catch (e) { pane.textContent = String(e); return; }
+  pane.innerHTML = "";
+  if (!tools) {
+    pane.appendChild(el("div", "hint", "No tools yet. They show up here once the agent has some."));
+    return;
+  }
+  for (const t of tools) {
+    const card = el("div", `tool${t.name === freshTool ? " fresh" : ""}`);
+    const head = el("div", "head");
+    head.appendChild(el("span", "name", t.name));
+    head.appendChild(el("span", `tag ${t.origin}`, t.origin === "builtin" ? "built-in" : t.origin));
+    if (t.origin === "agent") {
+      const del = el("button", "del", "x");
+      del.title = "Delete tool";
+      del.onclick = async () => {
+        await fetch(`/api/tools/${encodeURIComponent(t.name)}`, { method: "DELETE" });
+        loadTools();
+      };
+      head.appendChild(del);
+    }
+    card.appendChild(head);
+    card.appendChild(el("div", "sig", t.signature));
+    if (t.description) card.appendChild(el("div", "desc", t.description));
+    pane.appendChild(card);
+  }
+}
+
+async function loadChats() {
+  const list = $("chats");
+  let chats;
+  try { chats = await getJson("/api/chats"); } catch { chats = null; }
+  list.innerHTML = "";
+  if (!chats) {
+    list.appendChild(el("div", "hint", "Chats are not saved yet."));
+    return;
+  }
+  for (const c of chats) {
+    const item = el("div", `chat-item${c.id === chatId ? " on" : ""}`, c.title);
+    item.onclick = () => openChat(c.id);
+    list.appendChild(item);
+  }
+}
+
+async function openChat(id) {
+  const chat = await getJson(`/api/chats/${encodeURIComponent(id)}`);
+  if (!chat) return;
+  chatId = id;
+  cards.clear();
+  $("log").innerHTML = "";
+  $("title").textContent = chat.title;
+  for (const ev of chat.events) render(ev);
+  setBusy(false);
+  loadChats();
+}
+
+function autosize() {
+  const t = $("input");
+  t.style.height = "auto";
+  t.style.height = Math.min(t.scrollHeight, 160) + "px";
+}
+
+$("send").onclick = () => send();
+$("input").addEventListener("input", autosize);
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$("new").onclick = () => {
+  chatId = newId();
+  cards.clear();
+  $("title").textContent = "New chat";
+  showEmpty();
+  loadChats();
+};
+for (const tab of document.querySelectorAll(".tab")) {
+  tab.onclick = () => {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t === tab));
+    document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === `pane-${tab.dataset.pane}`));
+  };
+}
+
+showEmpty();
+loadChats();
+loadTools();
+</script>
+</body>
+</html>
