@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent activity</title>
+<!--
+  Boundary Cloud dashboard for the workshop agent.
+  Upload: baml cloud dashboards create dashboards/agent.html --key agent --name "Agent activity"
+  Update: baml cloud dashboards update <id> --file dashboards/agent.html
+  Boundary Cloud defines `boundary.query(sql)` before this script runs.
+-->
+<style>
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; }
+  .wrap { padding: 20px 24px; display: grid; gap: 20px; }
+  h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .sub { color: var(--muted); margin-top: 4px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .tile .v { font-size: 26px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .k { color: var(--muted); font-size: 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow: auto; }
+  .row2 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 40px; gap: 10px; align-items: center; margin: 8px 0; }
+  .bar .track { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--accent); }
+  .bar .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr.click { cursor: pointer; }
+  tr.click:hover td { background: var(--bg); }
+  pre { margin: 0; max-width: 520px; max-height: 140px; overflow: auto; white-space: pre-wrap; font-size: 12px; }
+  .ok { color: var(--accent); } .bad { color: var(--bad); }
+  .msg { color: var(--muted); padding: 8px 0; }
+  .err { color: var(--bad); white-space: pre-wrap; }
+  @media (max-width: 800px) { .row2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Agent activity</h1>
+    <div class="sub">What the self-improving agent did: chats, model calls, code it ran, tools it learned.</div>
+  </div>
+  <div class="tiles" id="tiles"><div class="msg">Loading...</div></div>
+  <div class="row2">
+    <div class="panel"><h2>Actions the model chose</h2><div id="actions" class="msg">Loading...</div></div>
+    <div class="panel"><h2>Chats</h2><div id="chats" class="msg">Loading...</div></div>
+  </div>
+  <div class="panel"><h2>Tools the agent saved</h2><div id="tools" class="msg">Loading...</div></div>
+  <div class="panel"><h2>Code the agent ran</h2><div id="runs" class="msg">Loading...</div></div>
+</div>
+<script>
+const SQL = {
+  tiles: `
+    SELECT count(DISTINCT context_distinct_id) AS chats,
+      sum(CASE WHEN span_name = 'user.run_agent' THEN 1 ELSE 0 END) AS turns,
+      sum(CASE WHEN span_name = 'user.NextStep' THEN 1 ELSE 0 END) AS model_calls,
+      sum(CASE WHEN span_name = 'user.run_code' THEN 1 ELSE 0 END) AS code_runs,
+      sum(CASE WHEN span_name = 'user.run_code' AND status = 'return' THEN 1 ELSE 0 END) AS code_ok,
+      sum(CASE WHEN span_name = 'user.save_tool' AND status = 'return' THEN 1 ELSE 0 END) AS tools_saved,
+      avg(CASE WHEN span_name = 'user.run_agent' THEN duration END) / 1e9 AS avg_turn_s
+    FROM spans WHERE context_distinct_id IS NOT NULL`,
+  actions: `
+    SELECT output_value['action']['kind'] AS action, count(*) AS n
+    FROM spans WHERE span_name = 'user.NextStep' AND status = 'return'
+    GROUP BY 1 ORDER BY n DESC`,
+  chats: `
+    SELECT context_distinct_id AS chat, max(end_time) AS last,
+      sum(CASE WHEN span_name = 'user.run_agent' THEN 1 ELSE 0 END) AS turns,
+      sum(CASE WHEN span_name = 'user.run_code' THEN 1 ELSE 0 END) AS code_runs
+    FROM spans WHERE context_distinct_id IS NOT NULL
+    GROUP BY 1 ORDER BY last DESC LIMIT 15`,
+  tools: `
+    SELECT span_id, start_time, context_distinct_id AS chat, status,
+      input_args['name'] AS name, input_args['code'] AS code, error_value AS error
+    FROM spans WHERE span_name = 'user.save_tool'
+    ORDER BY start_time DESC LIMIT 20`,
+  runs: `
+    SELECT span_id, start_time, context_distinct_id AS chat, status, duration / 1e6 AS ms,
+      input_args['source'] AS source, output_value AS output, error_value AS error
+    FROM spans WHERE span_name = 'user.run_code'
+    ORDER BY start_time DESC LIMIT 25`,
+};
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+
+function str(v) {
+  if (v === null || v === undefined) return "";
+  return typeof v === "string" ? v : JSON.stringify(v);
+}
+
+function when(t) {
+  return t ? new Date(t).toLocaleString() : "";
+}
+
+async function section(id, sql, draw) {
+  const box = document.getElementById(id);
+  try {
+    const { rows } = await boundary.query(sql);
+    box.className = "";
+    box.textContent = "";
+    if (!rows.length) {
+      box.className = "msg";
+      box.textContent = "Nothing yet. Chat with the agent, then refresh.";
+      return;
+    }
+    draw(box, rows);
+  } catch (e) {
+    box.className = "err";
+    box.textContent = String(e.message || e);
+  }
+}
+
+function table(box, headers, rows, cells, onClick) {
+  const t = el("table");
+  const head = el("tr");
+  for (const h of headers) head.appendChild(el("th", "", h));
+  t.appendChild(head);
+  for (const r of rows) {
+    const tr = el("tr", onClick ? "click" : "");
+    for (const c of cells(r)) {
+      const td = el("td");
+      if (c instanceof Node) td.appendChild(c); else td.textContent = str(c);
+      tr.appendChild(td);
+    }
+    if (onClick) tr.onclick = () => onClick(r);
+    t.appendChild(tr);
+  }
+  box.appendChild(t);
+}
+
+function status(s) {
+  return el("span", s === "return" ? "ok" : "bad", s === "return" ? "ok" : s);
+}
+
+section("tiles", SQL.tiles, (box, [r]) => {
+  box.className = "tiles";
+  const rate = r.code_runs ? Math.round((100 * r.code_ok) / r.code_runs) + "%" : "-";
+  const tiles = [
+    ["Chats", r.chats], ["Turns", r.turns], ["Model calls", r.model_calls],
+    ["Code runs", r.code_runs], ["Code success", rate], ["Tools learned", r.tools_saved],
+    ["Avg turn", r.avg_turn_s ? Number(r.avg_turn_s).toFixed(1) + "s" : "-"],
+  ];
+  for (const [k, v] of tiles) {
+    const t = el("div", "tile");
+    t.appendChild(el("div", "k", k));
+    t.appendChild(el("div", "v", str(v ?? 0)));
+    box.appendChild(t);
+  }
+});
+
+section("actions", SQL.actions, (box, rows) => {
+  const max = Math.max(...rows.map((r) => Number(r.n)));
+  for (const r of rows) {
+    const b = el("div", "bar");
+    b.appendChild(el("span", "", str(r.action)));
+    const track = el("div", "track");
+    const fill = el("div", "fill");
+    fill.style.width = `${(100 * Number(r.n)) / max}%`;
+    track.appendChild(fill);
+    b.appendChild(track);
+    b.appendChild(el("span", "n", str(r.n)));
+    box.appendChild(b);
+  }
+});
+
+section("chats", SQL.chats, (box, rows) =>
+  table(box, ["Chat", "Last active", "Turns", "Code runs"], rows,
+    (r) => [r.chat, when(r.last), r.turns, r.code_runs]));
+
+section("tools", SQL.tools, (box, rows) =>
+  table(box, ["When", "Tool", "Status", "Source"], rows,
+    (r) => [when(r.start_time), r.name, status(r.status), el("pre", "", str(r.error || r.code))],
+    (r) => boundary.openSpan(r.span_id)));
+
+section("runs", SQL.runs, (box, rows) =>
+  table(box, ["When", "Chat", "Status", "ms", "Source", "Result"], rows,
+    (r) => [when(r.start_time), r.chat, status(r.status), Math.round(r.ms),
+      el("pre", "", str(r.source)), el("pre", r.error ? "bad" : "", str(r.error || r.output))],
+    (r) => boundary.openSpan(r.span_id)));
+</script>
+</body>
+</html>
