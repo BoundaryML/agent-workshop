@@ -181,6 +181,18 @@ figure.code figcaption::before{content:none}
 .call>b{display:block;font:500 12px/1.3 var(--sans);color:var(--ink);margin-bottom:4px;letter-spacing:.02em}
 .call p:last-child,.call ul:last-child{margin-bottom:0}
 .call.warn{border-left-color:var(--bad)}.call.warn>b{color:var(--bad)}
+.call.problem{border-left-color:var(--yellow-b)}.call.problem>b{color:var(--yellow-t)}
+.cat{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:18px;align-items:start}
+.cat ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cat li{margin:0;padding:7px 12px;border:1.4px solid var(--rule);border-radius:8px;background:var(--bg);font:12.5px/1.45 var(--mono);color:var(--body);transition:border-color .25s,box-shadow .25s}
+.cat li small{display:block;font:12px/1.4 var(--sans);color:var(--muted)}
+.cat li.dim{color:var(--faint);border-style:dashed}
+.cat li .found{display:none;margin-left:8px;font:500 10.5px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.cat:not(.run) li.hit,.cat li.hit.seen{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cat:not(.run) li.hit .found,.cat li.hit.seen .found{display:inline}
+.cat .q{margin:0 0 10px;padding:6px 12px;border:1.4px solid var(--blue-b);border-radius:999px;background:var(--blue);color:var(--blue-t);font:12.5px/1.4 var(--mono);display:inline-block;transition:opacity .3s}
+.cat.run .q{opacity:0}.cat.run .q.seen{opacity:1}
+@media (max-width:760px){.cat{grid-template-columns:minmax(0,1fr)}}
 .check{background:var(--panel);border-radius:12px;padding:20px 24px;margin:36px 0}
 .check h4{margin:0 0 10px}
 .check ul{margin:0;padding-left:20px}
@@ -424,7 +436,7 @@ th,td{padding:6px 8px 6px 0}
 <p class="lede">Let's build a chat agent that writes its own code, runs it, and keeps the useful bits as tools for next time. It's all one BAML program: the UI server, the agent loop, the compiler for the model's code, and the storage for tools and chats.</p>
 <ul class="facts">
   <li><b>Time</b>About 3 hours</li>
-  <li><b>Steps</b>13 git tags, <code>step-1-ui</code> to <code>step-13-search</code></li>
+  <li><b>Steps</b>14 git tags, <code>step-1-ui</code> to <code>step-14-memory</code></li>
   <li><b>Toolchain</b>BAML 0.27.0</li>
   <li><b>Built-in tools</b>One: <code>http_request</code></li>
 </ul>
@@ -461,13 +473,13 @@ th,td{padding:6px 8px 6px 0}
   <div class="proc" data-s="1"><span class="lbl">one BAML process</span>
     <div class="row"><div class="box" data-k="server" data-s="1"><span class="tag">1</span><b>http.Server</b><small>routes, event stream</small></div><div class="box" data-k="loop" data-s="4"><span class="tag">4</span><b>agent loop</b><small>NextStep, then act</small></div></div>
     <div class="row"><div class="box" data-k="sandbox" data-s="5"><span class="tag">5</span><b>sandbox</b><small>create_baml_program, call_any</small></div><div class="box" data-k="toolbox" data-s="7"><span class="tag">7</span><b>toolbox</b><small>validate, save, load</small></div></div>
-    <div class="row"><div class="box" data-k="reflection" data-s="7"><span class="tag">7</span><b>reflection</b><small>signatures for UI and prompt</small></div><div class="box" data-k="chats" data-s="8"><span class="tag">8</span><b>chat store</b><small>one JSON file per chat</small></div></div>
-    <div class="row"><div class="box" data-k="mail" data-s="9"><span class="tag">9</span><b>mail API</b><small>/mail/send, a switch</small></div></div>
-    <div class="row"><div class="box" data-k="approvals" data-s="10"><span class="tag">10</span><b>approvals</b><small>pause, save, resume</small></div><div class="box" data-k="memory" data-s="11"><span class="tag">11</span><b>memory</b><small>MEMORY.md, every prompt</small></div></div>
-    <div class="row"><div class="box" data-k="secrets" data-s="12"><span class="tag">12</span><b>secrets</b><small>names to the model, values on disk</small></div><div class="box" data-k="search" data-s="13"><span class="tag">13</span><b>search</b><small>look tools up, not list them</small></div></div>
+    <div class="row"><div class="box" data-k="reflection" data-s="7"><span class="tag">7</span><b>reflection</b><small>signatures for UI and prompt</small></div><div class="box" data-k="chats" data-s="10"><span class="tag">10</span><b>chat store</b><small>one JSON file per chat</small></div></div>
+    <div class="row"><div class="box" data-k="mail" data-s="7"><span class="tag">7</span><b>mail API</b><small>/mail/send, a switch</small></div><div class="box" data-k="search" data-s="8"><span class="tag">8</span><b>search</b><small>look tools up, not list them</small></div></div>
+    <div class="row"><div class="box" data-k="approvals" data-s="12"><span class="tag">12</span><b>approvals</b><small>pause, save, resume</small></div><div class="box" data-k="memory" data-s="14"><span class="tag">14</span><b>memory</b><small>MEMORY.md, every prompt</small></div></div>
+    <div class="row"><div class="box" data-k="secrets" data-s="13"><span class="tag">13</span><b>secrets</b><small>names to the model, values on disk</small></div></div>
   </div>
   <div class="links"><div class="link" data-s="2"><span>prompt</span></div><div class="link" data-s="3"><span>HTTP</span></div><div class="link" data-s="6"><span>spans</span></div></div>
-  <div class="col"><div class="box" data-k="model" data-s="2"><span class="tag">2</span><b>model</b><small>Claude Code or an API</small></div><div class="box" data-k="apis" data-s="3"><span class="tag">3</span><b>public APIs</b><small>Hacker News, PokeAPI</small></div><div class="box" data-k="cloud" data-s="6"><span class="tag">6</span><b>Boundary Cloud</b><small>traces, dashboard</small></div></div>
+  <div class="col"><div class="box" data-k="model" data-s="2"><span class="tag">2</span><b>model</b><small>Claude Code or an API</small></div><div class="box" data-k="apis" data-s="3"><span class="tag">3</span><b>public APIs</b><small>Hacker News, PokeAPI</small></div><div class="box" data-k="cloud" data-s="6"><span class="tag">6</span><b>Boundary Cloud</b><small>traces, queries, dashboard (9)</small></div></div>
 </div>
 <div class="steps-bar" id="arch-bar"><span class="lbl">step</span></div>
 <p class="readout" id="arch-read"></p>
@@ -485,12 +497,13 @@ th,td{padding:6px 8px 6px 0}
 <tr><td><code>step-5-code-mode</code></td><td>The model writes code</td><td><code>create_baml_program</code></td></tr>
 <tr><td><code>step-6-observability</code></td><td>Traces and a dashboard</td><td><code>$trace</code>, <code>baml query</code>, Boundary Cloud</td></tr>
 <tr><td><code>step-7-dynamic-tools</code></td><td>Saved tools</td><td>Reflection, <code>reflect.signature</code></td></tr>
-<tr><td><code>step-8-persistence</code></td><td>Chats that survive a restart</td><td><code>baml.fs</code>, <code>defer</code></td></tr>
-<tr><td><code>step-9-self-repair</code></td><td>A mail API that changes, and an agent that fixes its tool</td><td><code>baml.http.ServerRequest</code> headers</td></tr>
-<tr><td><code>step-10-approvals</code></td><td>Ask before risky tools run</td><td>Pausing a loop by saving it</td></tr>
-<tr><td><code>step-11-memory</code></td><td>A <code>MEMORY.md</code> the agent keeps</td><td>A new union member, <code>baml.fs</code></td></tr>
-<tr><td><code>step-12-secrets</code></td><td>API keys the model never sees</td><td><code>baml.regex</code> captures, <code>baml.fs.chmod</code></td></tr>
-<tr><td><code>step-13-search</code></td><td>The agent looks tools up instead of reading them all</td><td><code>reflect.signature</code>, <code>baml describe</code></td></tr>
+<tr><td><code>step-8-search</code></td><td>The agent looks tools up instead of reading them all</td><td><code>reflect.signature</code>, <code>baml describe</code></td></tr>
+<tr><td><code>step-9-dashboard</code></td><td>A dashboard of our own, with a trace page</td><td><code>boundary.query</code>, hash routes</td></tr>
+<tr><td><code>step-10-persistence</code></td><td>Chats that survive a restart</td><td><code>baml.fs</code>, <code>defer</code></td></tr>
+<tr><td><code>step-11-self-repair</code></td><td>A mail API that changes, and an agent that fixes its tool</td><td><code>baml.http.ServerRequest</code> headers</td></tr>
+<tr><td><code>step-12-approvals</code></td><td>Ask before risky tools run</td><td>Pausing a loop by saving it</td></tr>
+<tr><td><code>step-13-secrets</code></td><td>API keys the model never sees</td><td><code>baml.regex</code> captures, <code>baml.fs.chmod</code></td></tr>
+<tr><td><code>step-14-memory</code></td><td>A <code>MEMORY.md</code> the agent keeps</td><td>A new union member, <code>baml.fs</code></td></tr>
 </tbody></table></div>
 
 <h3 id="before-you-begin"><span class="num">1.2</span>Before you begin</h3>
@@ -499,6 +512,7 @@ th,td{padding:6px 8px 6px 0}
   <li>macOS or Linux, with <code>git</code>.</li>
   <li>A model. Either the <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> CLI, already logged in, or an Anthropic or OpenAI API key.</li>
   <li>A Boundary Cloud account. The free tier is plenty, and there's no credit card.</li>
+  <li>Optional, but nice: a coding agent (Claude Code, Codex) to write BAML with you.</li>
 </ul>
 <div class="call"><b>Note</b><p>We'll share the workshop repository link at the start of the session.</p></div>
 
@@ -507,6 +521,8 @@ th,td{padding:6px 8px 6px 0}
   <li>Install BAML. On macOS, use Homebrew. Elsewhere, follow <a href="https://boundaryml.com/quickstart">boundaryml.com/quickstart</a>, or ask your coding agent to.</li>
   <li>Log in to Boundary Cloud. This opens a browser.</li>
   <li>Clone the repository and check out the first step.</li>
+  <li>Install the BAML skill, so your coding agent writes BAML that matches the toolchain you have.</li>
+  <li>Check that the Boundary Cloud project exists and matches <code>[boundary] project</code> in <code>baml.toml</code>. A new project may get a suffix, like <code>agent-workshop-1</code>.</li>
   <li>Start the server, then open <code>http://127.0.0.1:4321</code>.</li>
 </ol>
 <x-term title="setup">
@@ -518,6 +534,9 @@ $ baml cloud auth login
 # opens your browser to log in or sign up
 $ git clone <workshop repo> agent-workshop && cd agent-workshop
 $ git checkout step-1-ui
+$ baml agent install
+# writes .claude/skills/baml-core/ and .agents/skills/baml-core/
+$ baml cloud projects list --org <your-org>
 $ baml run main
 [INFO] Listening on http://127.0.0.1:4321
 </x-term>
@@ -661,7 +680,7 @@ function run() -> int {
 <ol class="steps">
   <li>Run it in a separate container or microVM with no secrets in its environment.</li>
   <li>Allow only the network hosts it needs.</li>
-  <li>Set CPU, memory, and time limits outside the language too. BAML's own timeouts (section 5.1) stop a program at its next <code>await</code> or I/O call, so a pure busy loop slips past them.</li>
+  <li>Set CPU, memory, and time limits outside the language too. BAML's own timeouts (section 5.2) stop a program at its next <code>await</code> or I/O call, so a pure busy loop slips past them.</li>
   <li>Review a tool's code before you save it for everyone.</li>
 </ol>
 <p>OK, enough warnings. Let's build a little agent that uses code mode to call some APIs.</p>
@@ -870,6 +889,7 @@ reply       Top 3 on Hacker News right now: ...
 </ul><p class="q">Pause here for questions.</p></div>
 
 <h2 id="build-agent"><span class="num">4</span>Our own loop</h2>
+<div class="call problem"><b>The problem</b><p>Built-in agent mode runs the tools in a loop inside the AI function. We can't see each step, stop it, or change what happens between steps, and every later chapter needs exactly that.</p></div>
 <h3 id="agent-loop"><span class="num">4.1</span>Let the model choose</h3>
 <p>Check out <code>step-4-agent-loop</code>. Built-in agent mode is handy, but we want control over each step. So we write the loop from 3.2 ourselves.</p>
 <p>The trick: make the model's output a union. Each member is one thing it can do, so the union is the menu.</p>
@@ -948,6 +968,7 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> void {
 <p>It works, but look at all that back-and-forth. Each request costs a whole model call, and every raw body lands in the prompt. Can we do better?</p>
 
 <h2 id="code-mode"><span class="num">5</span>Make it dynamic: code mode</h2>
+<div class="call problem"><b>The problem</b><p>Every HTTP request is a whole model call. The Pok&eacute;mon question in 4.2 took four requests, so four model calls of about five seconds each, and every response went back into the history.</p></div>
 <h3 id="return-code"><span class="num">5.1</span>Return code, not a request</h3>
 <p>Check out <code>step-5-code-mode</code>. Here's the idea: instead of one HTTP request, the model returns a whole program as a string.</p>
 <x-code file="baml_src/agent/agent_prompt.baml" hl="4,7">
@@ -982,6 +1003,8 @@ function run_code(source: string) -> string {
 }
 </x-code>
 <p><code>create_baml_program</code> mounts your running program as <code>host</code>, so the model's code can call it. If the code doesn't compile, the error comes straight out of it and we turn it into something the model can read. <code>reflect.call_any</code> calls a function value with named arguments in a map.</p>
+<h3 id="timeouts"><span class="num">5.2</span>When the code never finishes</h3>
+<div class="call problem"><b>The problem</b><p>The model's code can loop forever, or call an API that never answers. Then <code>run_code</code> never returns, the turn never ends, and the chat spins.</p></div>
 <p>What about a program that runs forever? BAML has cancellation built in. Every <code>spawn</code> returns a future, and <code>task.cancel()</code> fires its cancel token: the task panics with <code>baml.panics.Cancelled</code> at its next checkpoint, which is any <code>await</code> or I/O call, and so does everything it spawned. Here a second task sleeps, then cancels the first; <code>defer</code> cleans up the timer whichever way we leave.</p>
 <p>The same machinery comes in other shapes too:</p>
 <div class="scroll"><table>
@@ -1038,7 +1061,7 @@ $ baml run -e 't_timeout_sleep()'
 </figure>
 <div class="call warn"><b>Caution</b><p>Cancellation lands at checkpoints. A loop that does pure computation, with no <code>await</code> and no I/O, never reaches one: we tried <code>while (true) { i += 1; }</code> under a one-second <code>with_timeout</code> and it kept running. Agent code is almost all I/O, so this rarely bites, but it's why section 2.5 also wants a limit outside the process.</p></div>
 
-<h3 id="run-again"><span class="num">5.2</span>Run it again</h3>
+<h3 id="run-again"><span class="num">5.3</span>Run it again</h3>
 <p>Same question as before. This time the model writes one program:</p>
 <x-code file="run.baml, written by the model (excerpt)" hl="10,11,13">
 // Also declared: NamedRef, PokeType, Stat, StatRow, Summary.
@@ -1100,7 +1123,9 @@ function run() -> Summary[] {
 
 <h2 id="observe"><span class="num">6</span>What is it doing?</h2>
 <h3 id="trace"><span class="num">6.1</span>Trace calls</h3>
-<p>Our agent now writes and runs code we never see. We should figure out how to watch it. Check out <code>step-6-observability</code>.</p>
+<p>Check out <code>step-6-observability</code>.</p>
+<div class="call problem"><b>The problem</b><p>Our agent now writes and runs code we never see. When an answer is slow or wrong, we can't tell which model call or which program it came from.</p></div>
+
 <p>AI functions record spans already. To record a plain function too, add the trace directive:</p>
 <x-code file="baml_src/agent/sandbox.baml" hl="2">
 // The directive records every call as a span: its source, result, and error.
@@ -1151,22 +1176,9 @@ user.NextStep  return  5666.252785
 </figure>
 <p><code>user.NextStep</code> is the model choosing; <code>user.run_code</code> is the program it wrote. Spans keep their inputs and outputs, so a failing run can become a test.</p>
 
-<h3 id="dashboard"><span class="num">6.3</span>Build a dashboard</h3>
-<p>Let's make a little dashboard for what our agent is up to. A Boundary Cloud dashboard is one HTML file. It calls <code>boundary.query(sql)</code> for rows and <code>boundary.openSpan(id)</code> to open a span.</p>
-<x-code lang="js" file="dashboards/agent.html">
-const { rows } = await boundary.query(`
-    SELECT output_value['action']['kind'] AS action, count(*) AS n
-    FROM spans WHERE span_name = 'user.NextStep' AND status = 'return'
-    GROUP BY 1`);
-</x-code>
-<x-term title="step-6-observability">
-$ baml cloud dashboards create dashboards/agent.html --key agent --name "Agent activity"
-  ID        dsh_a62550dec30044ab99d9f2983d643e6f
-</x-term>
-<p>Now chat with the agent again and watch the new rows pop up. Or leave it open and come back to it later.</p>
-<div class="call"><b>Tip</b><p>Ask your coding agent to write the dashboard for you. Give it the output of <code>baml cloud recordings schema</code> and the questions you want answered.</p></div>
+<p>Keep this query handy. In section 9 we turn queries like it into a dashboard of our own.</p>
 
-<figure class="grow" data-from="6" data-upto="6" data-hot="loop sandbox"><div class="diagram"></div><figcaption>The system after section 6. Every model call and every program sends spans to Boundary Cloud, where we query them and build a dashboard.</figcaption></figure>
+<figure class="grow" data-from="6" data-upto="6" data-hot="loop sandbox"><div class="diagram"></div><figcaption>The system after section 6. Every model call and every program sends spans to Boundary Cloud, where we query them with SQL.</figcaption></figure>
 
 <h2 id="save-tools"><span class="num">7</span>Tools the agent makes itself</h2>
 <h3 id="problem"><span class="num">7.1</span>The problem</h3>
@@ -1252,7 +1264,7 @@ $ baml run -e 'reflect.Type.of<HttpResult>().to_baml()'
 </x-term>
 
 <h3 id="reflect-api"><span class="num">7.3</span>Reflection playground</h3>
-<p>Click around. Each call shows what it returns in this project, from real runs of <code>step-8-persistence</code>.</p>
+<p>Click around. Each call shows what it returns in this project, from real runs of <code>step-10-persistence</code>.</p>
 <figure>
 <div class="play" id="play">
   <div class="calls" role="group" aria-label="Reflection calls"></div>
@@ -1413,11 +1425,19 @@ reply        I saved both tools and ran each one successfully.
 </x-term>
 <p>Want more? Try these:</p>
 <ul>
-  <li>"Make a fake <code>send_email</code> tool that appends to <code>.data/outbox.jsonl</code>, then email my team today's top HN story."</li>
-  <li>"Add a tool that searches the web with Exa." (Set <code>EXA_API_KEY</code> before <code>baml run main</code>.)</li>
-  <li>"Add a tool that looks up a Rust crate on crates.io, then compare serde and tokio."</li>
+  <li>"Email my team today's top HN story." Watch what it does with no email tool. (Section 8 is about exactly this.)</li>
+    <li>"Add a tool that looks up a Rust crate on crates.io, then compare serde and tokio."</li>
   <li>"Make yourself a tool that gets the current weather for any city." (open-meteo needs no key.)</li>
 </ul>
+<h3 id="mail-api"><span class="num">7.7</span>A mail API to play with</h3>
+<p>Agents love to send email, so let's give ours somewhere safe to send it. The same server now hosts a fake mail API. Nothing is delivered: sent mail is appended to <code>.data/outbox.jsonl</code>. The settings switch comes into play in section 11.</p>
+<div class="scroll"><table>
+<thead><tr><th>Route</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>POST /mail/send</code></td><td>Takes <code>{to, subject, body}</code> and returns <code>{"status":"sent"}</code></td></tr>
+<tr><td><code>GET /mail/settings</code></td><td>Returns the switch: <code>{"require_user_agent": false}</code></td></tr>
+<tr><td><code>PUT /mail/settings</code></td><td>Flips the switch</td></tr>
+</tbody></table></div>
 <figure class="grow" data-from="7" data-upto="7" data-hot="sandbox"><div class="diagram"></div><figcaption>The system after section 7. A tool registry: programs worth keeping are saved, compiled into every later run, and listed by reflection.</figcaption></figure>
 <div class="check"><h4>Checkpoint: steps 6 and 7</h4><ul>
   <li>Every model call and every program run is a span you can query.</li>
@@ -1425,8 +1445,265 @@ reply        I saved both tools and ran each one successfully.
   <li>The agent writes, checks, saves, and reuses its own tools.</li>
 </ul><p class="q">Pause here for questions.</p></div>
 
-<h2 id="persist"><span class="num">8</span>Remember conversations</h2>
-<p>Check out <code>step-8-persistence</code>. Restart the server right now and every chat is gone. Let's fix that by storing each chat in a file.</p>
+<h2 id="search"><span class="num">8</span>Look tools up</h2>
+<h3 id="search-why"><span class="num">8.1</span>The problem</h3>
+<p>Check out <code>step-8-search</code>. So far, everything the agent can use is in its prompt: every built-in tool and every saved tool, docs and classes included, on every step. That has two problems.</p>
+<div class="call problem"><b>The problem</b><p>Things that aren't in the prompt don't exist. Our server hosts a mail API (7.7), but nothing tells the model, so it can't use it. And everything that <em>is</em> in the prompt is paid for on every step: about 230 characters per saved tool here, so 300 tools would be around 70,000 characters per model call.</p></div>
+<p>Ask for an email without saying how. This is the real reply, with no email tool saved:</p>
+<figure>
+<div class="diagram">
+<div class="pair" id="pair-search">
+  <div class="panel"><h4>Only what's in the prompt</h4>
+    <ol class="tape">
+      <li class="u" data-r="0"><b>you</b><span>send email to vbv@... that theres food in fridge.</span></li>
+      <li class="a" data-r="1"><b>prompt</b><span>host.http_request, tools.pokemon_types</span></li>
+      <li class="x" data-r="2"><b>reply</b><span>I don't have an email tool ... If you give me the API endpoint, I can make a send_email tool.</span></li>
+    </ol>
+  </div>
+  <div class="panel"><h4>Look it up</h4>
+    <ol class="tape">
+      <li class="u" data-r="0"><b>you</b><span>send email to vbv@... that theres food in fridge.</span></li>
+      <li class="a" data-r="1"><b>run_code</b><span>host.describe("mail")</span></li>
+      <li class="a" data-r="2"><b>run_code</b><span>POST /mail/send: 200 sent</span></li>
+    </ol>
+  </div>
+</div>
+<div class="dbar"><button type="button" class="btn" data-play="pair-search">Play again</button></div>
+</div>
+<figcaption>Left: a real run with everything in the prompt. Right: the same request after this step.</figcaption>
+</figure>
+<p>We could add a line about the mail API to the prompt, and another for the next API, and another for the next. Instead, we do what the code mode demo does: give the agent two tools to look things up itself.</p>
+
+<h3 id="search-how"><span class="num">8.2</span>Search and describe</h3>
+<p>Both read one <em>catalog</em> of everything the agent can call. The prompt only says the catalog exists. The model pulls in what it needs, when it needs it:</p>
+<figure>
+<div class="diagram">
+<div class="cat" id="catalog">
+  <div class="panel"><h4>In the prompt, every step</h4>
+    <ul>
+      <li>host.http_request(url, ...)<small>the first built-in tool</small></li>
+      <li>host.search(query)<small>find tools and APIs by keyword</small></li>
+      <li>host.describe(target)<small>the full declaration of one</small></li>
+      <li>tools.pokemon_types(name) -&gt; string[]<small>saved tools: one line each</small></li>
+    </ul>
+  </div>
+  <div class="panel"><h4>In the catalog, looked up on demand</h4>
+    <div class="q" data-r="0">search("send email")</div>
+    <ul>
+      <li class="hit" data-r="1">mail.send<span class="found">score 6</span><small>Sends an email through the workshop's fake mail API.</small></li>
+      <li class="hit" data-r="2">host.describe<span class="found">score 2</span><small>... "tools.send_email", "mail.send" ...</small></li>
+      <li class="hit" data-r="3">host.http_request<span class="found">score 1</span><small>Sends an HTTP request ...</small></li>
+      <li>tools.pokemon_types<small>Gets a Pokemon's types from PokeAPI.</small></li>
+      <li class="dim">baml.fs, baml.http, baml.json, ...<small>the standard library, through baml describe</small></li>
+    </ul>
+  </div>
+</div>
+<div class="dbar"><button type="button" class="btn" data-play="catalog">Play again</button></div>
+</div>
+<figcaption>The prompt holds two lookup tools; the catalog holds everything. A search lights up the matches, best first. The scores are what our search returns for "send email".</figcaption>
+</figure>
+<p>Built-in and saved tools come from reflection, the same <code>reflect.signature</code> and <code>api_text</code> as section 7. An HTTP API has no BAML signature, so we write its declaration down once:</p>
+<x-code file="baml_src/tools/search.baml" hl="3">
+const SERVICES: ServiceDoc[] = [
+    ServiceDoc {
+        path: "mail.send",
+        description: "Sends an email through the workshop's fake mail API. ...",
+        declaration: `
+            POST http://127.0.0.1:4321/mail/send
+            {"to": string, "subject": string, "body": string}
+            200 {"status": "sent", "to": string}
+        `,
+    },
+];
+</x-code>
+<p>The two tools are ordinary functions in the host package. Their <code>///</code> docs are what the model reads, so "search first" lives there, and the system prompt doesn't change. <code>describe</code> hands any standard-library path to the toolchain's own <code>baml describe</code>, so the model checks <code>baml.fs</code> instead of guessing:</p>
+<x-code file="baml_src/tools/search.baml" hl="2,11-13">
+/// Finds tools and APIs by keyword: built-in tools, saved tools, and the HTTP APIs this
+/// server hosts (like mail). Search before you write a tool or call an outside service.
+/// Returns the best matches, each with its path and a one-line description.
+function search(query: string) -> SearchHit[] {
+    search_catalog(catalog(Toolbox.load()), query)
+}
+
+/// Returns the full declaration of a tool or API by path ("tools.send_email", "mail.send"),
+/// or of everything under "host", "tools" or "mail". Any standard-library path ("baml.fs",
+/// "baml.http.fetch") returns its real docs. Use it before calling something you haven't used.
+function describe(target: string) -> string {
+    if (target == "baml" || target.starts_with("baml.") || target.starts_with("reflect.")) {
+        return stdlib_docs(target);
+    }
+    describe_catalog(catalog(Toolbox.load()), target)
+}
+</x-code>
+<p>Search scores each word: 3 when it names the path ("email" contains <code>mail</code>), 1 when it's only in the description. That's crude, and it's enough. Swap in embeddings when the catalog gets big.</p>
+<p>With lookup in place, saved tools shrink to one line each in the prompt. Their docs and classes wait for <code>describe</code>:</p>
+<x-code file="baml_src/agent/agent.baml" hl="4">
+function prompt_api(tools: Toolbox) -> string {
+    let saved = tools.functions().map((f) -> {
+        let sig = reflect.signature(f);
+        `tools.${signature_line(sig)}  // ${summary(sig.docstring ?? "")}`
+    });
+    ...
+}
+</x-code>
+
+<h3 id="search-run"><span class="num">8.3</span>Run it again</h3>
+<p>Same request, step by step. Switch cases to compare with the run from 8.1:</p>
+<figure>
+<div class="seq" id="seq-search" style="--n:6" data-case="after">
+<div class="dbar"><span class="seq-cases"><button type="button" class="btn" data-seq-case="after" aria-pressed="true">with search and describe</button><button type="button" class="btn" data-seq-case="before">before: everything in the prompt</button></span><span class="sp"></span><button type="button" class="btn" data-seq-step>Step</button><button type="button" class="btn" data-seq-play>Play</button></div>
+<p class="seq-read" aria-live="polite"></p>
+<div class="seq-heads"><div class="seq-head"><b>you</b><small>browser</small></div><div class="seq-head"><b>agent loop</b><small>run_agent</small></div><div class="seq-head"><b>model</b><small>NextStep</small></div><div class="seq-head"><b>sandbox</b><small>run_code</small></div><div class="seq-head"><b>catalog</b><small>search, describe</small></div><div class="seq-head"><b>mail API</b><small>/mail/send</small></div></div>
+<ol class="seq-rows">
+<li class="go" data-a="0" data-b="1" data-say="You ask for an email and don&#x27;t say how."><span class="lbl">send email to vbv@boundaryml.com that theres food in fridge.</span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="2" data-case="before" data-say="The prompt lists http_request and the one saved tool, pokemon_types. Nothing about mail."><span class="lbl"><code>NextStep(history, prompt)</code></span><span class="arr"></span></li>
+<li class="back" data-a="2" data-b="1" data-case="before" data-say="The real reply: &quot;I don&#x27;t have an email tool ... and I don&#x27;t know which mail service to use. If you give me the API endpoint, I can make a send_email tool.&quot;"><span class="lbl">reply</span><span class="arr"></span></li>
+<li class="back" data-a="1" data-b="0" data-case="before" data-say="So you have to know the API and explain it. With 50 services, that&#x27;s you reading docs for the agent."><span class="lbl">give me the endpoint</span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="2" data-case="after" data-say="The prompt now also lists host.search and host.describe. Their docs say: search before you call an outside service, and the APIs this server hosts (like mail) are in there."><span class="lbl"><code>NextStep(history, prompt)</code></span><span class="arr"></span></li>
+<li class="back" data-a="2" data-b="1" data-case="after" data-say="The docs mention mail, so the model asks for its declaration straight away. (search(&quot;send email&quot;) would have found it too, as mail.send.)"><span class="lbl">run_code: <code>host.describe(&quot;mail&quot;)</code></span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="3" data-case="after" data-say="Its program runs in the sandbox like any other."><span class="lbl"><code>run_code(program)</code></span><span class="arr"></span></li>
+<li class="go" data-a="3" data-b="4" data-case="after" data-say="describe finds every entry under mail."><span class="lbl"><code>describe(&quot;mail&quot;)</code></span><span class="arr"></span></li>
+<li class="back" data-a="4" data-b="3" data-case="after" data-say="It returns the declaration we wrote down: the URL, the body, the replies."><span class="lbl"><code>POST .../mail/send {to, subject, body}</code></span><span class="arr"></span></li>
+<li class="back" data-a="3" data-b="1" data-case="after" data-say="That text is the step&#x27;s result, so it&#x27;s in the history now. Nothing else went into the prompt."><span class="lbl">the declaration</span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="2" data-case="after" data-say="Next step: the model reads the declaration."><span class="lbl"><code>NextStep(history, prompt)</code></span><span class="arr"></span></li>
+<li class="back" data-a="2" data-b="1" data-case="after" data-say="It writes a program that POSTs to /mail/send."><span class="lbl">run_code: <code>host.http_request(...)</code></span><span class="arr"></span></li>
+<li class="go" data-a="3" data-b="5" data-case="after" data-say="The sandbox sends it."><span class="lbl"><code>POST /mail/send {&quot;to&quot;: &quot;vbv@boundaryml.com&quot;, ...}</code></span><span class="arr"></span></li>
+<li class="back" data-a="5" data-b="3" data-case="after" data-say="The real response."><span class="lbl"><code>200 {&quot;status&quot;:&quot;sent&quot;}</code></span><span class="arr"></span></li>
+<li class="back" data-a="1" data-b="0" data-case="after" data-say="&quot;I sent the email ... This is a fake mail API, so nothing was actually delivered.&quot;"><span class="lbl">reply</span><span class="arr"></span></li>
+</ol>
+</div>
+<figcaption>Both runs are real. Before, the agent can only use what's in its prompt, so it asks you for the mail API. After, it looks the API up, reads the declaration, and calls it.</figcaption>
+</figure>
+<figure>
+<div class="transcript" id="ts-search">
+  <div class="ts-bar"><span class="dot"></span>step-8-search<span class="sp"></span><button type="button" class="btn" data-play="ts-search">Replay</button></div>
+  <div class="ts-body">
+    <div class="t user">send email to vbv@boundaryml.com that theres food in fridge.</div>
+    <div class="t step"><div class="t-h"><span class="k">run_code</span>Find the mail API and how to send an email.</div>
+<x-code>
+function run() -> string {
+  host.describe("mail")
+}
+</x-code></div>
+    <div class="t res">// Sends an email through the workshop's fake mail API. Needs no key. ... POST http://127.0.0.1:4321/mail/send ...</div>
+    <div class="t step"><div class="t-h"><span class="k">run_code</span>Send the email through the mail API.</div>
+<x-code>
+function run() -> string {
+  let body = baml.json.stringify({"to": "vbv@boundaryml.com", "subject": "Food in the fridge", "body": "Hi, just letting you know there's food in the fridge."});
+  let r = host.http_request("http://127.0.0.1:4321/mail/send", method = "POST", headers = {"content-type": "application/json"}, body = body);
+  `${r.status} ${r.body}`
+}
+</x-code></div>
+    <div class="t res">"200 {\"status\":\"sent\",\"to\":\"vbv@boundaryml.com\"}"</div>
+    <div class="t reply">I sent the email to <b>vbv@boundaryml.com</b> through the workshop's mail API, which returned <code>200 sent</code>. This is a <b>fake</b> mail API, so nothing was actually delivered.</div>
+  </div>
+</div>
+<figcaption>A real run. Two programs: one to read the declaration, one to send.</figcaption>
+</figure>
+
+<h3 id="search-try"><span class="num">8.4</span>Try it</h3>
+<ol class="steps">
+  <li>Run <code>baml run main</code> and ask it to email someone, without saying how.</li>
+  <li>Ask: "What does baml.fs let you do?" It answers from <code>describe("baml.fs")</code>, not from memory.</li>
+  <li>Add a second entry to <code>SERVICES</code> for <code>/mail/settings</code>, restart, and ask how to make the mail API require a User-Agent.</li>
+</ol>
+<div class="check"><h4>Checkpoint: step 8</h4><ul>
+  <li>The prompt says what exists. <code>describe</code> says how to call it, when the agent needs it.</li>
+  <li>A tool's <code>///</code> docs are prompt text: put "search first" there, not in the system prompt.</li>
+  <li>Things that aren't BAML functions, like an HTTP API, need a written declaration to be found.</li>
+</ul><p class="q">Pause here for questions.</p></div>
+<figure class="grow" data-from="8" data-upto="8" data-hot="search" data-path="a request: loop search sandbox mail | the agent's own code"><div class="diagram"></div><figcaption>The system after section 8. The model looks up what it needs, then its code calls it.</figcaption></figure>
+
+<h2 id="dashboard"><span class="num">9</span>A dashboard for the agent</h2>
+<h3 id="dashboard-why"><span class="num">9.1</span>The problem</h3>
+<p>Check out <code>step-9-dashboard</code>. Section 6 sends every span to Boundary Cloud, and its trace viewer shows all of them.</p>
+<div class="call problem"><b>The problem</b><p>The trace viewer shows everything BAML records, not what our agent did. One real turn, the Pok&eacute;mon one, recorded 27 spans: 15 of them are futures, one per <code>spawn</code> (lambdas included), and 4 show up red as <code>cancel_error</code>. Those are our own timers, cancelled on purpose: the <code>run_code</code> watchdog from 5.2. Only 12 spans are things we'd want to see.</p></div>
+<x-term title="step-9-dashboard">
+$ baml query "SELECT s.span_type, s.status, count(*) AS n FROM spans s ... GROUP BY 1, 2"
+span_type     status        n
+future        return        11
+function      return         9
+future        cancel_error   4
+network_span  return         3
+</x-term>
+<p>So let's build our own view, with only what matters, labeled in our words.</p>
+
+<h3 id="dashboard-build"><span class="num">9.2</span>Build it</h3>
+<p>A Boundary Cloud dashboard is one HTML file. It calls <code>boundary.query(sql)</code> and draws whatever it likes. Ours has:</p>
+<ul>
+  <li>Tiles: turns, code runs, saved tools, errors.</li>
+  <li>The actions the model chose, the chats, the tools it saved, the code it ran.</li>
+  <li>For each chat, its turns. For each turn, a trace page: every step as one row, and a click shows the model's reason, the program, the result, or the HTTP request and response.</li>
+</ul>
+<x-code lang="js" file="dashboards/agent.html">
+const { rows } = await boundary.query(`
+    SELECT output_value['action']['kind'] AS action, count(*) AS n
+    FROM spans WHERE span_name = 'user.NextStep' AND status = 'return'
+    GROUP BY 1`);
+</x-code>
+<p>The trace page hides the plumbing. It keeps our own functions and HTTP requests, skips every future, and labels each row by what it is:</p>
+<x-code lang="js" file="dashboards/agent.html">
+function kindOf(r) {
+  if (r.span_type === "network_span") return "http";
+  if (r.span_name === "user.run_agent") return "turn";
+  if (r.span_name === "user.NextStep") return "model";
+  if (r.span_name === "user.run_code") return "code";
+  if (r.span_name === "user.save_tool") return "tool";
+  if (r.span_type === "function" && r.span_name.startsWith("user.")) return "fn";
+  return null;
+}
+</x-code>
+<p>Pages are hash routes, so every click stays inside the dashboard. A row sets <code>location.hash</code>, and <code>route()</code> draws the page for it:</p>
+<x-code lang="js" file="dashboards/agent.html" hl="3">
+function route() {
+  const [, view, id, spanId] = location.hash.split("/").map((p) => decodeURIComponent(p || ""));
+  const page = view === "turn" && id ? drawTrace(id, spanId) : view === "chat" && id ? drawChat(id) : null;
+  document.getElementById("home").hidden = !!page;
+  document.getElementById("trace").hidden = !page;
+}
+window.addEventListener("hashchange", route);
+</x-code>
+<div class="call"><b>Tip</b><p>Ask your coding agent to write the dashboard. Give it the output of <code>baml cloud recordings schema</code>, the questions you want answered, and the rules below.</p></div>
+
+<h3 id="dashboard-rules"><span class="num">9.3</span>Rules for a Boundary dashboard</h3>
+<p>From Boundary's <a href="https://github.com/BoundaryML/boundary-dashboard-template">dashboard template</a>:</p>
+<ul>
+  <li><b>One file, no network.</b> No web fonts, no CDN scripts, no cookies or <code>localStorage</code>. Set text with <code>textContent</code>.</li>
+  <li><b>Declare your colors on <code>body</code>.</b> Boundary sets its own theme variables on <code>&lt;html&gt;</code>, so tokens on <code>:root</code> lose.</li>
+  <li><b>Route with <code>location.hash</code>,</b> set from a click handler. An <code>&lt;a href="#..."&gt;</code> navigates the frame away.</li>
+  <li><b>Keep every view custom.</b> Draw your own trace page instead of linking into Boundary's viewer.</li>
+</ul>
+
+<h3 id="dashboard-preview"><span class="num">9.4</span>Preview it, then upload it</h3>
+<p><code>boundary.query</code> only exists inside Boundary. To try the file locally, the server serves it at <code>/dashboard</code> with a small shim that sends each query to <code>baml query</code>:</p>
+<x-code file="baml_src/server/dashboard.baml">
+window.boundary = {
+  async query(sql) {
+    const r = await fetch("/dashboard/query", { method: "POST", body: sql });
+    const j = await r.json();
+    return { rows: j.rows.map((row) => Object.fromEntries(j.columns.map((c, i) => [c.name, row[i]]))) };
+  },
+};
+</x-code>
+<x-term title="step-9-dashboard">
+# open http://127.0.0.1:4321/dashboard, then upload it
+$ baml cloud dashboards create dashboards/agent.html --key agent --name "Agent activity"
+  ID        dsh_a62550dec30044ab99d9f2983d643e6f
+$ baml cloud dashboards update dsh_a62550dec30044ab99d9f2983d643e6f --file dashboards/agent.html
+</x-term>
+<p>Now chat with the agent again and watch the new rows pop up.</p>
+<div class="check"><h4>Checkpoint: step 9</h4><ul>
+  <li>Traces record everything; a dashboard shows what you care about.</li>
+  <li>Filter by span name and type, and label rows in your own words.</li>
+  <li>One HTML file with no network, hash routes, and every view your own.</li>
+</ul><p class="q">Pause here for questions.</p></div>
+<figure class="grow" data-from="9" data-upto="9" data-hot="cloud"><div class="diagram"></div><figcaption>The system after section 9. Spans go to Boundary Cloud, and our own dashboard reads them back with SQL.</figcaption></figure>
+
+<h2 id="persist"><span class="num">10</span>Remember conversations</h2>
+<p>Check out <code>step-10-persistence</code>.</p>
+<div class="call problem"><b>The problem</b><p>Restart the server right now and every chat is gone. Conversations only live in memory.</p></div>
+<h3 id="save-chats"><span class="num">10.1</span>Save each chat to a file</h3>
+<p>Let's fix that by storing each chat in a file.</p>
 <figure>
 <div class="seq" id="seq-persist" style="--n:4" data-case="">
 <div class="dbar"><span class="sp"></span><button type="button" class="btn" data-seq-step>Step</button><button type="button" class="btn" data-seq-play>Play</button></div>
@@ -1478,7 +1755,7 @@ function path(self, id: string) -> string {
   <li>Run <code>baml run main</code> again and reload the page.</li>
   <li>Open the chat from the sidebar. Its messages, code, and results replay from the saved turns.</li>
 </ol>
-<x-term title="step-8-persistence">
+<x-term title="step-10-persistence">
 # after one message, stop the server and start it again
 $ baml run main
 [INFO] Listening on http://127.0.0.1:4321
@@ -1488,23 +1765,41 @@ $ curl -s localhost:4321/api/chats
 [{"id":"persist-demo","title":"What are the top 3 stories on Hacker News right now?","updated_at":"2026-12-08T04:28:21.305638Z"}]
 </x-term>
 
-<figure class="grow" data-from="8" data-upto="8" data-hot="loop"><div class="diagram"></div><figcaption>The system after section 8. Every chat is saved to disk and loaded back after a restart.</figcaption></figure>
-<div class="check"><h4>Checkpoint: step 8</h4><ul>
+<h3 id="events"><span class="num">10.2</span>Show what the agent is doing</h3>
+<div class="call problem"><b>The problem</b><p>A turn can take half a minute: several model calls and programs. If the page only shows the reply at the end, it looks stuck.</p></div>
+<p>The loop already streams events over server-sent events, and the UI draws each kind. They're one union type, so the server and the page agree on every shape:</p>
+<x-code file="baml_src/events.baml">
+type UiEvent = UserMessage
+    | Status
+    | AssistantReply
+    | Failure
+    | ToolCall
+    | ToolResult
+    | CodeStarted
+    | CodeFinished
+    | ToolSaved
+    | ApprovalRequested
+    | SecretRequested
+    | MemoryUpdated;
+</x-code>
+<p>To show a new state, add a class with its own <code>kind</code>, emit it from the loop, and draw it in <code>web/index.html</code>. Saved chats replay through the same events, which is why a reopened chat looks exactly like it did live.</p>
+<div class="call"><b>Go further</b><p>The UI shows only the events your loop emits. To show more, such as the model's thinking, pick one:</p><ul>
+  <li><b>Your own loop</b>, as in this workshop: add a <code>UiEvent</code> kind and emit it wherever you want.</li>
+  <li><b><code>ai.Agent</code></b>: pass <code>on_event</code> to <code>ai.Agent.new</code>. It receives each <code>ai.events.Event</code> as it happens. <code>AssistantMessage</code> carries <code>ai.content.Reasoning</code> blocks, and <code>ModelCall</code> carries usage, timing, and the raw HTTP request and response.</li>
+</ul></div>
+<figure class="grow" data-from="10" data-upto="10" data-hot="loop"><div class="diagram"></div><figcaption>The system after section 10. Every chat is saved to disk and loaded back after a restart.</figcaption></figure>
+<div class="check"><h4>Checkpoint: step 10</h4><ul>
   <li>A chat is a typed <code>Conversation</code> saved as one JSON file.</li>
   <li><code>defer</code> saves it on every way out of a turn.</li>
+  <li>The UI only knows what the loop emits. A new state is a new event type.</li>
 </ul><p class="q">Pause here for questions.</p></div>
 
-<h2 id="repair"><span class="num">9</span>Repair a broken tool</h2>
-<p>Our agent now improves itself by adding tools. But APIs change under saved tools, and a tool can break overnight. In this step, you break one on purpose and watch the agent fix it.</p>
-<h3 id="mail-api"><span class="num">9.1</span>The mail API</h3>
-<p>Check out <code>step-9-self-repair</code>. The same server now hosts a fake mail API. Sent mail is appended to <code>.data/outbox.jsonl</code>.</p>
-<div class="scroll"><table>
-<thead><tr><th>Route</th><th>What it does</th></tr></thead>
-<tbody>
-<tr><td><code>POST /mail/send</code></td><td>Takes <code>{to, subject, body}</code> and returns <code>{"status":"sent"}</code></td></tr>
-<tr><td><code>GET /mail/settings</code></td><td>Returns the switch: <code>{"require_user_agent": false}</code></td></tr>
-<tr><td><code>PUT /mail/settings</code></td><td>Flips the switch</td></tr>
-</tbody></table></div>
+<h2 id="repair"><span class="num">11</span>Repair a broken tool</h2>
+<p>Check out <code>step-11-self-repair</code>.</p>
+<div class="call problem"><b>The problem</b><p>Our agent improves itself by adding tools. But APIs change under saved tools, and a tool can break overnight. Nobody is there to fix it.</p></div>
+<p>In this step, you break one on purpose and watch the agent fix it.</p>
+<h3 id="mail-tool"><span class="num">11.1</span>Save a mail tool</h3>
+
 <p>With the switch on, a request without a <code>User-Agent</code> header gets a 400 that says how to fix it. <code>baml.http</code> sends no <code>User-Agent</code> by default, so every tool written before the switch breaks.</p>
 <x-code file="baml_src/mail/mail.baml" hl="2-7">
 function send(self, req: baml.http.ServerRequest) -> baml.http.Response {
@@ -1576,10 +1871,10 @@ function run() -> string {
 </figure>
 <p>Notice the tool sends no <code>User-Agent</code>. <code>baml.http</code> doesn't add one unless you ask.</p>
 
-<h3 id="break-it"><span class="num">9.2</span>Break it</h3>
+<h3 id="break-it"><span class="num">11.2</span>Break it</h3>
 <ol class="steps">
   <li>Turn on <b>Require a User-Agent header</b> under <b>Mail server</b> in the sidebar, or use <code>curl</code>. Requests without the header now bounce:
-<x-term title="step-9-self-repair">
+<x-term title="step-11-self-repair">
 $ curl -s -X PUT localhost:4321/mail/settings -d '{"require_user_agent": true}'
 {"require_user_agent":true}
 $ curl -s -H 'User-Agent:' -X POST localhost:4321/mail/send -d '{"to":"a","subject":"b","body":"c"}'
@@ -1633,19 +1928,27 @@ function run() -> string {
 <figcaption>A real run, start to finish. The diff is between the tool from chat 1 and the one the agent saved here: the header, plus a variable it renamed while it was in there.</figcaption>
 </figure>
 <p>No new loop code made this work. The 400 is just a result in the history, and <code>create_tool</code> overwrites. Every later chat gets the fixed version, because the fix lives in <code>agent_tools/</code>, not in one conversation.</p>
-<div class="call"><b>Go further</b><p>The UI shows only the events your loop emits. To show more, such as the model's thinking, pick one:</p><ul>
-  <li><b>Your own loop</b>, as in this workshop: add a <code>UiEvent</code> kind and emit it wherever you want.</li>
-  <li><b><code>ai.Agent</code></b>: pass <code>on_event</code> to <code>ai.Agent.new</code>. It receives each <code>ai.events.Event</code> as it happens. <code>AssistantMessage</code> carries <code>ai.content.Reasoning</code> blocks, and <code>ModelCall</code> carries usage, timing, and the raw HTTP request and response.</li>
-</ul></div>
-<figure class="grow" data-from="9" data-upto="9" data-hot="loop sandbox toolbox" data-path="the self-repair loop: sandbox mail loop toolbox sandbox | until the email sends"><div class="diagram"></div><figcaption>The system after section 9. Outlined in purple, the self-repair loop: the sandbox runs the saved tool, the mail API rejects it, the agent loop reads the error, saves a fixed tool to the toolbox, and the sandbox runs it again.</figcaption></figure>
-<div class="check"><h4>Checkpoint: step 9</h4><ul>
+
+<h3 id="how-repair"><span class="num">11.3</span>How it fixes itself</h3>
+<p>There's no repair tool, and no new loop code. Every piece was already there:</p>
+<ol class="steps">
+  <li>The saved tool throws. <code>run_code</code> catches it, and the error becomes the step's result, in the history like any other result.</li>
+  <li>On the next step the model reads it. The mail API's error says exactly what to add, and the prompt line from 11.1 says what to do.</li>
+  <li>It calls <code>create_tool</code> with the same name. That overwrites <code>agent_tools/send_email.baml</code>. If the fix doesn't compile, saving fails with line-numbered errors, and it tries again.</li>
+  <li>It retries what you asked, with the fixed tool.</li>
+</ol>
+<p>A good error message does most of the work. Ours names the header and gives an example value, and the model used that exact value.</p>
+<figure class="grow" data-from="11" data-upto="11" data-hot="loop sandbox toolbox" data-path="the self-repair loop: sandbox mail loop toolbox sandbox | until the email sends"><div class="diagram"></div><figcaption>The system after section 11. Outlined in purple, the self-repair loop: the sandbox runs the saved tool, the mail API rejects it, the agent loop reads the error, saves a fixed tool to the toolbox, and the sandbox runs it again.</figcaption></figure>
+<div class="check"><h4>Checkpoint: step 11</h4><ul>
   <li>A saved tool is code, so it breaks when an API changes.</li>
   <li>A clear error message is enough for the agent to fix the tool and retry.</li>
 </ul><p class="q">Pause here for questions.</p></div>
 
-<h2 id="approvals"><span class="num">10</span>Ask before sending</h2>
-<h3 id="approvals-why"><span class="num">10.1</span>What should happen?</h3>
-<p>Our agent can now send email on its own, which is a bit much. Check out <code>step-10-approvals</code>. Here's what we'd like:</p>
+<h2 id="approvals"><span class="num">12</span>Ask before sending</h2>
+<h3 id="approvals-why"><span class="num">12.1</span>What should happen?</h3>
+<p>Check out <code>step-12-approvals</code>.</p>
+<div class="call problem"><b>The problem</b><p>Our agent can now send email on its own, with nobody looking. One bad program and the whole team gets spammed.</p></div>
+<p>Here's what we'd like:</p>
 <ol class="steps">
   <li>You mark a tool as "ask me first".</li>
   <li>When the model's code would call that tool, the agent stops before running anything and shows you the code.</li>
@@ -1671,10 +1974,10 @@ function run() -> string {
     <div class="tool new gated"><span class="o">agent</span><b>send_email(to, subject, body)</b><small>Sends an email through the mail API.</small><span class="askbox"><i></i>Ask me before it runs</span></div>
   </div>
 </div>
-<figcaption>Both answers, from real runs on <code>step-10-approvals</code>. The deny came after a server restart: the paused step was waiting in the chat's file.</figcaption>
+<figcaption>Both answers, from real runs on <code>step-12-approvals</code>. The deny came after a server restart: the paused step was waiting in the chat's file.</figcaption>
 </figure>
 
-<h3 id="approvals-how"><span class="num">10.2</span>How it works</h3>
+<h3 id="approvals-how"><span class="num">12.2</span>How it works</h3>
 <p>Here's a real paused-and-resumed chat. Notice it spans two HTTP requests, with a server restart in between:</p>
 <figure>
 <div class="transcript" id="ts-approve">
@@ -1696,7 +1999,7 @@ function run() -> string {
     <div class="t reply">The email to team@example.com <b>was not sent</b>, because you denied the run. This is the draft I would have sent: ... How would you like to go on? I can change the wording or recipient, or leave it unsent.</div>
   </div>
 </div>
-<figcaption>The deny path from a real run on <code>step-10-approvals</code>, with long strings shortened. Approve takes the other branch: the saved code runs, and the loop carries on.</figcaption>
+<figcaption>The deny path from a real run on <code>step-12-approvals</code>, with long strings shortened. Approve takes the other branch: the saved code runs, and the loop carries on.</figcaption>
 </figure>
 <p>Step by step:</p>
 <figure>
@@ -1733,7 +2036,7 @@ function run() -> string {
 <figcaption>One <code>run_code</code> step that needs approval, across two HTTP requests. Nothing waits in memory: the paused step lives in the chat's file.</figcaption>
 </figure>
 <p>The approvals metadata is a list of tool names in <code>.data/approvals.json</code>. The checkbox in the Tools panel sets it with <code>PUT /api/tools/&lt;name&gt;/approval</code>:</p>
-<x-term title="step-10-approvals">
+<x-term title="step-12-approvals">
 $ curl -s -X PUT localhost:4321/api/tools/send_email/approval -d '{"required": true}'
 # returns the tool list, with needs_approval: true on send_email
 $ cat .data/approvals.json
@@ -1813,7 +2116,7 @@ function respond(
 }
 </x-code>
 <p>Send a new message instead of answering and the step counts as denied, so a chat never gets stuck. And because the answer becomes an ordinary result in the history, the model just carries on.</p>
-<x-term title="step-10-approvals: deny, after a server restart">
+<x-term title="step-12-approvals: deny, after a server restart">
 # the chat was paused on tools.send_email; restart the server, then answer deny
 FAILED       the user denied this run, which calls tools.send_email. Nothing ran.
 reply        The email to team@example.com **was not sent**, because you denied the run.
@@ -1821,179 +2124,16 @@ reply        The email to team@example.com **was not sent**, because you denied 
              How would you like to go on? I can change the wording or recipient, or leave it unsent.
 </x-term>
 <div class="call warn"><b>Caution</b><p>Reading the source catches the calls the model writes plainly. Code that builds a function name at run time and calls it with <code>reflect.call_any</code> would slip past. For real users, enforce approvals where the tool runs too, not only in the agent loop.</p></div>
-<figure class="grow" data-from="10" data-upto="10" data-hot="loop chats browser" data-path="a paused step: sandbox approvals chats browser loop sandbox | after you approve"><div class="diagram"></div><figcaption>The system after section 10. A risky tool pauses the loop: the step is saved with the chat, and the browser asks you to approve or deny it.</figcaption></figure>
-<div class="check"><h4>Checkpoint: step 10</h4><ul>
+<figure class="grow" data-from="12" data-upto="12" data-hot="loop chats browser" data-path="a paused step: sandbox approvals chats browser loop sandbox | after you approve"><div class="diagram"></div><figcaption>The system after section 12. A risky tool pauses the loop: the step is saved with the chat, and the browser asks you to approve or deny it.</figcaption></figure>
+<div class="check"><h4>Checkpoint: step 12</h4><ul>
   <li>An approval is a pause: save the step with the chat, end the turn, resume on the next request.</li>
 </ul><p class="q">Pause here for questions.</p></div>
 
-<h2 id="memory"><span class="num">11</span>Remember how you like it</h2>
-<h3 id="memory-why"><span class="num">11.1</span>Things worth remembering</h3>
-<p>Sometimes you want the agent to remember something about <em>you</em>. "Please talk to me concisely." "Can you speak in a very bubbly tone?" "Text me like gen alpha." Right now it forgets all of that the moment you open a new chat, because the history only lives in one conversation.</p>
-<p>Let's give it a <code>MEMORY.md</code> file it can update as you talk. Check out <code>step-11-memory</code>. Here's what that looks like, from real runs. First, a rule:</p>
-<figure>
-<div class="transcript" id="ts-mem1">
-  <div class="ts-bar"><span class="dot"></span>chat 1<span class="sp"></span><button type="button" class="btn" data-play="ts-mem1">Replay</button></div>
-  <div class="ts-body">
-    <div class="t user">From now on, please talk to me concisely. No fluff.</div>
-    <div class="t step mem"><div class="t-h"><span class="k">update_memory</span>User wants concise replies.<span class="f">MEMORY.md</span></div>
-<x-code lang="text" diff="1">
-+- Talk concisely. No fluff.
-</x-code></div>
-    <div class="t reply">Got it. I'll keep it short.</div>
-  </div>
-</div>
-</figure>
-<p>Then a different chat, with a new rule on top:</p>
-<figure>
-<div class="transcript" id="ts-mem2">
-  <div class="ts-bar"><span class="dot"></span>chat 2<span class="sp"></span><button type="button" class="btn" data-play="ts-mem2">Replay</button></div>
-  <div class="ts-body">
-    <div class="t user">new rule: text me like a gen alpha kid would. still keep it short</div>
-    <div class="t step mem"><div class="t-h"><span class="k">update_memory</span>User wants Gen Alpha texting style, still short.<span class="f">MEMORY.md</span></div>
-<x-code lang="text" diff="1">
- - Talk concisely. No fluff.
-+- Text like a Gen Alpha kid would (slang, casual), still short.
-</x-code></div>
-    <div class="t reply">bet, got u &#x1FAE1; gen alpha mode on, short n sweet fr. wsg?</div>
-  </div>
-</div>
-</figure>
-<p>Now a brand-new chat that has never heard any of this:</p>
-<figure>
-<div class="transcript" id="ts-mem3">
-  <div class="ts-bar"><span class="dot"></span>chat 3: a new conversation<span class="sp"></span><button type="button" class="btn" data-play="ts-mem3">Replay</button></div>
-  <div class="ts-body">
-    <div class="t user">Compare pikachu and charizard</div>
-    <div class="t step"><div class="t-h"><span class="k">run_code</span>Fetch Pikachu and Charizard data from PokeAPI to compare them.</div></div>
-    <div class="t res ok">[{"name":"pikachu","height":4,"weight":60,"stats":[...]},{"name":"charizard","height":17,"weight":905,"stats":[...]}]</div>
-    <div class="t reply"><b>pikachu vs charizard</b> &#x26A1;&#x1F525;
-      <table class="mini"><thead><tr><th></th><th>Pikachu</th><th>Charizard</th></tr></thead><tbody>
-      <tr><td>type</td><td>electric</td><td>fire/flying</td></tr>
-      <tr><td>HP</td><td>35</td><td><b>78</b></td></tr>
-      <tr><td>attack</td><td>55</td><td><b>84</b></td></tr>
-      <tr><td>sp. atk</td><td>50</td><td><b>109</b></td></tr>
-      <tr><td>speed</td><td>90</td><td><b>100</b></td></tr>
-      <tr><td><b>total</b></td><td>320</td><td><b>534</b></td></tr>
-      </tbody></table>
-      zard clears fr, wins every stat &#x1F480; pika's one W: electric hits flying for 2x, so it's not totally cooked. still lowkey the underdog no cap</div>
-    <div class="t user">ok that's a bit much. drop the gen alpha thing, but be a little bubbly instead</div>
-    <div class="t step mem"><div class="t-h"><span class="k">update_memory</span>Swapped Gen Alpha style for a slightly bubbly tone.<span class="f">MEMORY.md</span></div>
-<x-code lang="text" diff="1">
- - Talk concisely. No fluff.
--- Text like a Gen Alpha kid would (slang, casual), still short.
-+- Be a little bubbly (no Gen Alpha slang).
-</x-code></div>
-    <div class="t reply">Got it, saved! &#x2728; No more slang, just short and cheerful. Charizard still wins that matchup, though Pikachu has a super-effective zap up its sleeve! &#x26A1; What's next? &#x1F60A;</div>
-  </div>
-</div>
-<figcaption>Three real chats. The reply table is trimmed to five rows. The memory never mentions Pok&eacute;mon: it's only about how to talk.</figcaption>
-</figure>
-<p>And one more fresh chat, to check the new tone stuck:</p>
-<figure>
-<div class="transcript" id="ts-mem4">
-  <div class="ts-bar"><span class="dot"></span>chat 4<span class="sp"></span><button type="button" class="btn" data-play="ts-mem4">Replay</button></div>
-  <div class="ts-body">
-    <div class="t user">What's the weather in Tokyo right now?</div>
-    <div class="t step"><div class="t-h"><span class="k">run_code</span>Fetch Tokyo's current weather from Open-Meteo.</div></div>
-    <div class="t res ok">{"temperature_2m":18.9,"apparent_temperature":17.8,"relative_humidity_2m":61.0,"precipitation":0.0,"weather_code":0,"wind_speed_10m":9.7,"time":"2026-12-08T14:45"}</div>
-    <div class="t reply">Tokyo is clear and crisp right now! &#x2600;&#xFE0F;<ul><li><b>Temperature:</b> 18.9&deg;C (feels like 17.8&deg;C)</li><li><b>Humidity:</b> 61%</li><li><b>Wind:</b> 9.7 km/h</li><li><b>Rain:</b> none</li></ul>A lovely afternoon for a stroll! &#x1F6B6;</div>
-  </div>
-</div>
-</figure>
-
-<h3 id="memory-how"><span class="num">11.2</span>How it works</h3>
-<p>Memory is just a file, and the model already knows how to edit text. So we give it one more action, and put the file in every prompt.</p>
-<figure>
-<div class="seq" id="seq-memory" style="--n:4" data-case="">
-<div class="dbar"><span class="sp"></span><button type="button" class="btn" data-seq-step>Step</button><button type="button" class="btn" data-seq-play>Play</button></div>
-<p class="seq-read" aria-live="polite"></p>
-<div class="seq-heads"><div class="seq-head"><b>you</b></div><div class="seq-head"><b>agent loop</b></div><div class="seq-head"><b>the model</b><small>NextStep</small></div><div class="seq-head"><b>MEMORY.md</b><small>project folder</small></div></div>
-<ol class="seq-rows">
-<li class="band" data-say=""><span class="lbl">chat 1</span><span class="arr"></span></li>
-<li class="go" data-a="0" data-b="1" data-say="You tell it how you&#x27;d like to be talked to."><span class="lbl"><code>&quot;new rule: text me like a gen alpha kid would&quot;</code></span><span class="arr"></span></li>
-<li class="go" data-a="1" data-b="3" data-say="Every step starts by reading MEMORY.md."><span class="lbl"><code>read_memory()</code></span><span class="arr"></span></li>
-<li class="back" data-a="3" data-b="1" data-say="It already has one line from an earlier chat."><span class="lbl"><code>- Talk concisely. No fluff.</code></span><span class="arr"></span></li>
-<li class="go" data-a="1" data-b="2" data-say="The memory goes into the prompt, with the conversation."><span class="lbl"><code>NextStep(history, api, memory)</code></span><span class="arr"></span></li>
-<li class="back" data-a="2" data-b="1" data-say="The model picks the new action and writes the whole file again, with one bullet added."><span class="lbl"><code>update_memory { why, memory }</code></span><span class="arr"></span></li>
-<li class="go" data-a="1" data-b="3" data-say="memory_step overwrites MEMORY.md, and shows you the diff in the chat."><span class="lbl">write the new file</span><span class="arr"></span></li>
-<li class="go" data-a="1" data-b="2" data-say="Next step: the prompt already has the new memory."><span class="lbl"><code>NextStep(...)</code></span><span class="arr"></span></li>
-<li class="back" data-a="2" data-b="1" data-say="So it replies in the new style straight away."><span class="lbl">reply</span><span class="arr"></span></li>
-<li class="back" data-a="1" data-b="0" data-say="Real reply."><span class="lbl"><code>&quot;bet, got u. gen alpha mode on, short n sweet fr. wsg?&quot;</code></span><span class="arr"></span></li>
-<li class="band" data-say=""><span class="lbl">chat 2: a brand-new conversation, empty history</span><span class="arr"></span></li>
-<li class="go" data-a="0" data-b="1" data-say="A new chat knows nothing about chat 1."><span class="lbl"><code>&quot;Compare pikachu and charizard&quot;</code></span><span class="arr"></span></li>
-<li class="go" data-a="1" data-b="3" data-say="But MEMORY.md is read on every step of every chat."><span class="lbl"><code>read_memory()</code></span><span class="arr"></span></li>
-<li class="back" data-a="3" data-b="1" data-say="Concise, and gen alpha."><span class="lbl">both bullets</span><span class="arr"></span></li>
-<li class="go" data-a="1" data-b="2" data-say="The model fetches both from PokeAPI, then answers."><span class="lbl"><code>NextStep(history, api, memory)</code></span><span class="arr"></span></li>
-<li class="back" data-a="1" data-b="0" data-say="Real reply, in the remembered style."><span class="lbl"><code>&quot;zard clears fr, wins every stat...&quot;</code></span><span class="arr"></span></li>
-</ol>
-</div>
-<figcaption>How MEMORY.md carries from one chat to the next. The file is read on every step, so a change applies straight away.</figcaption>
-</figure>
-<p>The new action carries the whole file. Rewriting it each time, instead of appending, lets the model drop a rule you take back, like the gen alpha one above:</p>
-<x-code file="baml_src/agent/memory.baml" hl="3-9,18-20">
-const MEMORY_FILE = "MEMORY.md";
-
-class UpdateMemory {
-    kind: "update_memory",
-    why: string @description("One short sentence: what changed"),
-    memory: string @description(
-        "The whole new MEMORY.md: a short Markdown bullet list. Keep what still holds, drop what the user takes back.",
-    ),
-}
-
-function read_memory() -> string {
-    if (!baml.fs.exists(MEMORY_FILE)) {
-        return "";
-    }
-    baml.fs.read(MEMORY_FILE)
-}
-
-function memory_step(id: string, update: UpdateMemory, emit: (UiEvent) -> void) -> ResultTurn {
-    let before = read_memory();
-    baml.fs.write(MEMORY_FILE, update.memory);
-    emit(MemoryUpdated { kind: "memory", id: id, why: update.why, before: before, after: update.memory });
-    ResultTurn { kind: "result", ok: true, output: "saved MEMORY.md" }
-}
-</x-code>
-<p>Add it to the union, and to the loop's <code>match</code>:</p>
-<x-code file="baml_src/agent/agent.baml (excerpt)" hl="1,3,7">
-type Action = RunCode | CreateTool | UpdateMemory | Reply;
-
-let action = NextStep(history, prompt_api(tools), read_memory()).action;
-let result = match (action) {
-    let reply: Reply => { ... },
-    let code: RunCode => { ... },
-    let update: UpdateMemory => memory_step(id, update, emit),
-    let create: CreateTool => { ... },
-};
-</x-code>
-<p>Then tell the model when to use it, and show it the file:</p>
-<x-code file="baml_src/agent/agent_prompt.baml (excerpt)" hl="1-4,8">
-update_memory: rewrite MEMORY.md, your notes about the user that every chat starts
-  with. Use it when the user tells you how to talk to them, a preference, or a fact
-  to keep ("remember...", "from now on..."), or asks you to forget something. Write
-  the whole file as short bullets: keep what still holds, drop what they take back.
-
-MEMORY.md, what you remember about this user. Follow it in every reply:
-
-${if (memory.trim() == "") { "(empty)" } else { memory }}
-</x-code>
-<p>Notice that <code>read_memory()</code> runs on every step, not once per chat. That's why the gen alpha reply came right after the update, in the same turn.</p>
-
-<h3 id="memory-try"><span class="num">11.3</span>Try it</h3>
-<ol class="steps">
-  <li>Run <code>baml run main</code> and open the <b>Memory</b> tab in the right-hand panel.</li>
-  <li>Tell it how you'd like to be talked to. A card shows the change to <code>MEMORY.md</code>, and the tab updates.</li>
-  <li>Open <code>MEMORY.md</code> in your editor. It's a plain file in the project folder, so you can edit it by hand too.</li>
-  <li>Start a new chat and ask anything. Then take a rule back ("forget the ...") and watch it disappear from the file.</li>
-</ol>
-<div class="call"><b>Note</b><p>Anything in <code>MEMORY.md</code> goes into every prompt, so keep it short. The prompt asks for short bullets, and rewriting the whole file means old rules get cleaned up instead of piling up.</p></div>
-
-<figure class="grow" data-from="11" data-upto="11" data-hot="loop model"><div class="diagram"></div><figcaption>The system after section 11. <code>MEMORY.md</code> goes into every prompt, and the agent rewrites it when you tell it something to keep.</figcaption></figure>
-
-<h2 id="secrets"><span class="num">12</span>Keep keys secret</h2>
-<h3 id="secrets-why"><span class="num">12.1</span>Don't paste keys into the chat</h3>
-<p>Let's give the agent a web search with <a href="https://exa.ai">Exa</a>. Exa needs an API key. The easy thing is to paste it into the chat, but then it's in the history. It goes to the model on every step, into every trace in Boundary Cloud, and into the chat's file. Check out <code>step-12-secrets</code>. Here's what we'd like:</p>
+<h2 id="secrets"><span class="num">13</span>Keep keys secret</h2>
+<h3 id="secrets-why"><span class="num">13.1</span>Don't paste keys into the chat</h3>
+<p>Let's give the agent a web search with <a href="https://exa.ai">Exa</a>. Check out <code>step-13-secrets</code>.</p>
+<div class="call problem"><b>The problem</b><p>Exa needs an API key. The easy thing is to paste it into the chat, but then it's in the history. It goes to the model on every step, into every trace in Boundary Cloud, and into the chat's file.</p></div>
+<p>It's the same pause as approvals, so this one is quick. Here's what we'd like:</p>
 <ol class="steps">
   <li>The agent's code asks for a key by name: <code>host.secret("EXA_API_KEY")</code>. One new built-in tool.</li>
   <li>If you haven't entered it yet, the loop pauses before running anything, the same way an approval does. The UI shows a password box.</li>
@@ -2033,7 +2173,7 @@ function run() -> tools.ExaResult[] {
     <div class="t res wait">nothing ran. chat.pending = PendingApproval { id, code, tools: [], secrets: ["EXA_API_KEY"] } is saved with the chat, and the request ends. The browser shows a password box for EXA_API_KEY.</div>
   </div>
 </div>
-<figcaption>A real run on <code>step-12-secrets</code>, with the tool's body shortened. The model wrote <code>host.secret("EXA_API_KEY")</code> because the prompt and the built-in tool's docs tell it to. It never asked you to paste the key.</figcaption>
+<figcaption>A real run on <code>step-13-secrets</code>, with the tool's body shortened. The model wrote <code>host.secret("EXA_API_KEY")</code> because the prompt and the built-in tool's docs tell it to. It never asked you to paste the key.</figcaption>
 </figure>
 <p>What does the model see once the key is saved? To check, we asked it for a tool that sends the key to an echo server, which sends back every header it received:</p>
 <figure>
@@ -2063,7 +2203,7 @@ function echo_headers() -> map<string, string> {
 <figcaption>A real run with a made-up test key. The server sent the real value and got it back in the response, but <code>run_code</code> swapped it for its name before the model saw the result. After the run, the value is only in <code>.data/secrets.json</code>: not in the chat's file, not in the server log.</figcaption>
 </figure>
 
-<h3 id="secrets-how"><span class="num">12.2</span>How it works</h3>
+<h3 id="secrets-how"><span class="num">13.2</span>How it works</h3>
 <p>Step by step. Pick a case:</p>
 <figure>
 <div class="seq" id="seq-secret" style="--n:5" data-case="missing">
@@ -2148,7 +2288,7 @@ function gate(id: string, code: RunCode, box: Toolbox, approved: bool, emit: (Ui
      };
 +    secrets.redact(out)
 </x-code>
-<h3 id="secrets-replace"><span class="num">12.3</span>When a key is wrong</h3>
+<h3 id="secrets-replace"><span class="num">13.3</span>When a key is wrong</h3>
 <p>Paste a key with a typo and Exa answers 401. The key is saved, so nothing asks again. There are two ways to fix it. In the UI, every key in the <b>Secrets</b> tab has a <b>Replace</b> button: type a new value and it overwrites the old one, which is never shown. And the agent can ask for it itself, with a second built-in tool:</p>
 <x-code file="baml_src/agent/secrets.baml">
 /// Asks the user to enter the secret `name` again, even if one is saved: call it when an
@@ -2176,10 +2316,10 @@ function run() -> tools.ExaResult[] {
     <div class="t res wait">nothing ran. The card says "The saved value didn't work. Enter a new one", with a password box for EXA_API_KEY.</div>
   </div>
 </div>
-<figcaption>A real run on <code>step-12-secrets</code>. The model read the 401, and instead of asking you to paste a key into the chat, it asked the UI for a new one and retried.</figcaption>
+<figcaption>A real run on <code>step-13-secrets</code>. The model read the 401, and instead of asking you to paste a key into the chat, it asked the UI for a new one and retried.</figcaption>
 </figure>
 <p>The browser gets three routes, and none of them returns a value: <code>GET /api/secrets</code> lists the names, <code>PUT /api/secrets/&lt;NAME&gt;</code> saves one, and <code>DELETE</code> removes it.</p>
-<x-term title="step-12-secrets">
+<x-term title="step-13-secrets">
 $ curl -s localhost:4321/api/secrets
 ["ECHO_API_KEY"]
 $ ls -l .data/secrets.json
@@ -2187,7 +2327,7 @@ $ ls -l .data/secrets.json
 </x-term>
 <div class="call"><b>Is this safe?</b><p>Safer, not safe. The model never sees the key, and it never lands in the history or a trace. But the model's code runs in our process with the whole host package, so code that wanted to could still read <code>.data/secrets.json</code>. It's the same "pretend sandbox" as section 2.5. To close that, run the code somewhere that can't reach the file, and let <code>secret()</code> be the only way out.</p></div>
 
-<h3 id="secrets-try"><span class="num">12.4</span>Try it</h3>
+<h3 id="secrets-try"><span class="num">13.4</span>Try it</h3>
 <ol class="steps">
   <li>Get a free API key at <a href="https://exa.ai">exa.ai</a>.</li>
   <li>Run <code>baml run main</code> and ask: "Can we add a tool to search the Exa API?"</li>
@@ -2195,128 +2335,189 @@ $ ls -l .data/secrets.json
   <li>Open the <b>Secrets</b> tab: you'll see the name, never the value. Then look in the chat's file in <code>.data/chats/</code>: the key isn't there either.</li>
   <li>Click <b>Replace</b> and save a wrong value, then ask for another search. Watch the agent read the 401 and ask you for a new key.</li>
 </ol>
-<div class="check"><h4>Checkpoint: step 12</h4><ul>
+<div class="check"><h4>Checkpoint: step 13</h4><ul>
   <li>A secret is a name the code asks for. The value stays on the server.</li>
   <li>A missing secret is a pause, the same as an approval. So is a wrong one, when the agent calls <code>request_secret</code>.</li>
   <li>Redact on the way out, in the function that the trace records.</li>
 </ul><p class="q">Pause here for questions.</p></div>
-<figure class="grow" data-from="12" data-upto="12" data-hot="sandbox" data-path="the key: browser secrets sandbox | never the model"><div class="diagram"></div><figcaption>The system after section 12. Values go from the password box to <code>.data/secrets.json</code> to the sandbox, and only names go anywhere else.</figcaption></figure>
+<figure class="grow" data-from="13" data-upto="13" data-hot="sandbox" data-path="the key: browser secrets sandbox | never the model"><div class="diagram"></div><figcaption>The system after section 13. Values go from the password box to <code>.data/secrets.json</code> to the sandbox, and only names go anywhere else.</figcaption></figure>
 
-<h2 id="search"><span class="num">13</span>Look tools up</h2>
-<h3 id="search-why"><span class="num">13.1</span>Too many tools for the prompt</h3>
-<p>Every saved tool goes into the prompt, docs and classes included, on every step. That's fine for three tools and too much for three hundred. And some things the agent can call aren't tools at all. Check out <code>step-13-search</code> and ask the agent to send an email without saying how:</p>
+<h2 id="memory"><span class="num">14</span>Remember how you like it</h2>
+<h3 id="memory-why"><span class="num">14.1</span>Things worth remembering</h3>
+<p>Sometimes you want the agent to remember something about <em>you</em>. "Please talk to me concisely." "Can you speak in a very bubbly tone?" "Text me like gen alpha." </p>
+<div class="call problem"><b>The problem</b><p>The agent forgets all of that the moment you open a new chat, because the history only lives in one conversation.</p></div>
+
+<p>Let's give it a <code>MEMORY.md</code> file it can update as you talk. Check out <code>step-14-memory</code>. Here's what that looks like, from real runs. First, a rule:</p>
 <figure>
-<div class="transcript" id="ts-search0">
-  <div class="ts-bar"><span class="dot"></span>step-12-secrets, no send_email tool<span class="sp"></span><button type="button" class="btn" data-play="ts-search0">Replay</button></div>
+<div class="transcript" id="ts-mem1">
+  <div class="ts-bar"><span class="dot"></span>chat 1<span class="sp"></span><button type="button" class="btn" data-play="ts-mem1">Replay</button></div>
   <div class="ts-body">
-    <div class="t user">send email to vbv@boundaryml.com that theres food in fridge.</div>
-    <div class="t step"><div class="t-h"><span class="k">create_tool</span>send_email</div>
-<x-code>
-/// Sends a plain-text email with the Resend API ... Needs RESEND_API_KEY.
-function send_email(to: string, subject: string, text: string, from: string = "onboarding@resend.dev") -> host.HttpResult {
-  let key = host.secret("RESEND_API_KEY");
-  ...
+    <div class="t user">From now on, please talk to me concisely. No fluff.</div>
+    <div class="t step mem"><div class="t-h"><span class="k">update_memory</span>User wants concise replies.<span class="f">MEMORY.md</span></div>
+<x-code lang="text" diff="1">
++- Talk concisely. No fluff.
 </x-code></div>
-    <div class="t res err">{"status":401,"body":"{\"message\":\"API key is invalid\", ...}"}</div>
+    <div class="t reply">Got it. I'll keep it short.</div>
   </div>
 </div>
-<figcaption>A real run before this step. Our server hosts a mail API, but nothing told the model, so it picked a real email service and asked for a key.</figcaption>
 </figure>
-<p>We could add a line about the mail API to the prompt, and another for the next API, and so on. Instead we give the agent two built-in tools, the same pair the code mode demo has: <code>search</code> finds things by keyword, and <code>describe</code> returns the full declaration of one.</p>
-
-<h3 id="search-how"><span class="num">13.2</span>How it works</h3>
-<p>Both read one catalog: the built-in tools, the saved tools, and the HTTP APIs this server hosts. Tools come from reflection, the same <code>api_text</code> the prompt used. APIs have no BAML signature, so we write theirs down:</p>
-<x-code file="baml_src/tools/search.baml" hl="3">
-const SERVICES: ServiceDoc[] = [
-    ServiceDoc {
-        path: "mail.send",
-        description: "Sends an email through the workshop's fake mail API. ...",
-        declaration: `
-            POST http://127.0.0.1:4321/mail/send
-            {"to": string, "subject": string, "body": string}
-            200 {"status": "sent", "to": string}
-        `,
-    },
-];
-</x-code>
-<p>The two tools are ordinary BAML functions. Their <code>///</code> docs are what the model reads, so the advice to search first lives there and the prompt doesn't change. <code>describe</code> hands any standard-library path to the toolchain's own <code>baml describe</code>, so the model can check <code>baml.fs</code> instead of guessing:</p>
-<x-code file="baml_src/tools/search.baml" hl="2,11-13">
-/// Finds tools and APIs by keyword: built-in tools, saved tools, and the HTTP APIs this
-/// server hosts (like mail). Search before you write a tool or call an outside service.
-/// Returns the best matches, each with its path and a one-line description.
-function search(query: string) -> SearchHit[] {
-    search_catalog(catalog(Toolbox.load()), query)
-}
-
-/// Returns the full declaration of a tool or API by path ("tools.send_email", "mail.send"),
-/// or of everything under "host", "tools" or "mail". Any standard-library path ("baml.fs",
-/// "baml.http.fetch") returns its real docs. Use it before calling something you haven't used.
-function describe(target: string) -> string {
-    if (target == "baml" || target.starts_with("baml.") || target.starts_with("reflect.")) {
-        return stdlib_docs(target);
-    }
-    describe_catalog(catalog(Toolbox.load()), target)
-}
-</x-code>
-<p>Search scores each word: 3 when it names the path ("email" contains <code>mail</code>), 1 when it's only in the description. With these two in place, the prompt lists saved tools one line each, and their docs and classes wait for <code>describe</code>:</p>
-<x-code file="baml_src/agent/agent.baml" hl="4">
-function prompt_api(tools: Toolbox) -> string {
-    let saved = tools.functions().map((f) -> {
-        let sig = reflect.signature(f);
-        `tools.${signature_line(sig)}  // ${summary(sig.docstring ?? "")}`
-    });
-    ...
-}
-</x-code>
-<p>The same request again, with no tool saved:</p>
+<p>Then a different chat, with a new rule on top:</p>
 <figure>
-<div class="transcript" id="ts-search">
-  <div class="ts-bar"><span class="dot"></span>step-13-search<span class="sp"></span><button type="button" class="btn" data-play="ts-search">Replay</button></div>
+<div class="transcript" id="ts-mem2">
+  <div class="ts-bar"><span class="dot"></span>chat 2<span class="sp"></span><button type="button" class="btn" data-play="ts-mem2">Replay</button></div>
   <div class="ts-body">
-    <div class="t user">send email to vbv@boundaryml.com that theres food in fridge.</div>
-    <div class="t step"><div class="t-h"><span class="k">run_code</span>Find the mail API and how to send an email.</div>
-<x-code>
-function run() -> string {
-  host.describe("mail")
-}
+    <div class="t user">new rule: text me like a gen alpha kid would. still keep it short</div>
+    <div class="t step mem"><div class="t-h"><span class="k">update_memory</span>User wants Gen Alpha texting style, still short.<span class="f">MEMORY.md</span></div>
+<x-code lang="text" diff="1">
+ - Talk concisely. No fluff.
++- Text like a Gen Alpha kid would (slang, casual), still short.
 </x-code></div>
-    <div class="t res">// Sends an email through the workshop's fake mail API. Needs no key. ... POST http://127.0.0.1:4321/mail/send ...</div>
-    <div class="t step"><div class="t-h"><span class="k">run_code</span>Send the email through the mail API.</div>
-<x-code>
-function run() -> string {
-  let body = baml.json.stringify({"to": "vbv@boundaryml.com", "subject": "Food in the fridge", "body": "Hi, just letting you know there's food in the fridge."});
-  let r = host.http_request("http://127.0.0.1:4321/mail/send", method = "POST", headers = {"content-type": "application/json"}, body = body);
-  `${r.status} ${r.body}`
-}
-</x-code></div>
-    <div class="t res">"200 {\"status\":\"sent\",\"to\":\"vbv@boundaryml.com\"}"</div>
-    <div class="t reply">I sent the email to <b>vbv@boundaryml.com</b> through the workshop's mail API, which returned <code>200 sent</code>. This is a <b>fake</b> mail API, so nothing was actually delivered.</div>
+    <div class="t reply">bet, got u &#x1FAE1; gen alpha mode on, short n sweet fr. wsg?</div>
   </div>
 </div>
-<figcaption>A real run on <code>step-13-search</code>. The docs on <code>search</code> mention mail, so the model went straight to <code>describe("mail")</code>, read the declaration, and called it.</figcaption>
+</figure>
+<p>Now a brand-new chat that has never heard any of this:</p>
+<figure>
+<div class="transcript" id="ts-mem3">
+  <div class="ts-bar"><span class="dot"></span>chat 3: a new conversation<span class="sp"></span><button type="button" class="btn" data-play="ts-mem3">Replay</button></div>
+  <div class="ts-body">
+    <div class="t user">Compare pikachu and charizard</div>
+    <div class="t step"><div class="t-h"><span class="k">run_code</span>Fetch Pikachu and Charizard data from PokeAPI to compare them.</div></div>
+    <div class="t res ok">[{"name":"pikachu","height":4,"weight":60,"stats":[...]},{"name":"charizard","height":17,"weight":905,"stats":[...]}]</div>
+    <div class="t reply"><b>pikachu vs charizard</b> &#x26A1;&#x1F525;
+      <table class="mini"><thead><tr><th></th><th>Pikachu</th><th>Charizard</th></tr></thead><tbody>
+      <tr><td>type</td><td>electric</td><td>fire/flying</td></tr>
+      <tr><td>HP</td><td>35</td><td><b>78</b></td></tr>
+      <tr><td>attack</td><td>55</td><td><b>84</b></td></tr>
+      <tr><td>sp. atk</td><td>50</td><td><b>109</b></td></tr>
+      <tr><td>speed</td><td>90</td><td><b>100</b></td></tr>
+      <tr><td><b>total</b></td><td>320</td><td><b>534</b></td></tr>
+      </tbody></table>
+      zard clears fr, wins every stat &#x1F480; pika's one W: electric hits flying for 2x, so it's not totally cooked. still lowkey the underdog no cap</div>
+    <div class="t user">ok that's a bit much. drop the gen alpha thing, but be a little bubbly instead</div>
+    <div class="t step mem"><div class="t-h"><span class="k">update_memory</span>Swapped Gen Alpha style for a slightly bubbly tone.<span class="f">MEMORY.md</span></div>
+<x-code lang="text" diff="1">
+ - Talk concisely. No fluff.
+-- Text like a Gen Alpha kid would (slang, casual), still short.
++- Be a little bubbly (no Gen Alpha slang).
+</x-code></div>
+    <div class="t reply">Got it, saved! &#x2728; No more slang, just short and cheerful. Charizard still wins that matchup, though Pikachu has a super-effective zap up its sleeve! &#x26A1; What's next? &#x1F60A;</div>
+  </div>
+</div>
+<figcaption>Three real chats. The reply table is trimmed to five rows. The memory never mentions Pok&eacute;mon: it's only about how to talk.</figcaption>
+</figure>
+<p>And one more fresh chat, to check the new tone stuck:</p>
+<figure>
+<div class="transcript" id="ts-mem4">
+  <div class="ts-bar"><span class="dot"></span>chat 4<span class="sp"></span><button type="button" class="btn" data-play="ts-mem4">Replay</button></div>
+  <div class="ts-body">
+    <div class="t user">What's the weather in Tokyo right now?</div>
+    <div class="t step"><div class="t-h"><span class="k">run_code</span>Fetch Tokyo's current weather from Open-Meteo.</div></div>
+    <div class="t res ok">{"temperature_2m":18.9,"apparent_temperature":17.8,"relative_humidity_2m":61.0,"precipitation":0.0,"weather_code":0,"wind_speed_10m":9.7,"time":"2026-12-08T14:45"}</div>
+    <div class="t reply">Tokyo is clear and crisp right now! &#x2600;&#xFE0F;<ul><li><b>Temperature:</b> 18.9&deg;C (feels like 17.8&deg;C)</li><li><b>Humidity:</b> 61%</li><li><b>Wind:</b> 9.7 km/h</li><li><b>Rain:</b> none</li></ul>A lovely afternoon for a stroll! &#x1F6B6;</div>
+  </div>
+</div>
 </figure>
 
-<h3 id="search-try"><span class="num">13.3</span>Try it</h3>
-<ol class="steps">
-  <li>Delete <code>agent_tools/send_email.baml</code> if you have one, run <code>baml run main</code>, and ask it to email someone.</li>
-  <li>Ask: "What does baml.fs let you do?" It answers from <code>describe("baml.fs")</code>, not from memory.</li>
-  <li>Add a second entry to <code>SERVICES</code> for <code>/mail/settings</code>, restart, and ask the agent how to make the mail API require a User-Agent.</li>
+<h3 id="memory-how"><span class="num">14.2</span>How it works</h3>
+<p>Memory is just a file, and the model already knows how to edit text. So we give it one more action, and put the file in every prompt.</p>
+<figure>
+<div class="seq" id="seq-memory" style="--n:4" data-case="">
+<div class="dbar"><span class="sp"></span><button type="button" class="btn" data-seq-step>Step</button><button type="button" class="btn" data-seq-play>Play</button></div>
+<p class="seq-read" aria-live="polite"></p>
+<div class="seq-heads"><div class="seq-head"><b>you</b></div><div class="seq-head"><b>agent loop</b></div><div class="seq-head"><b>the model</b><small>NextStep</small></div><div class="seq-head"><b>MEMORY.md</b><small>project folder</small></div></div>
+<ol class="seq-rows">
+<li class="band" data-say=""><span class="lbl">chat 1</span><span class="arr"></span></li>
+<li class="go" data-a="0" data-b="1" data-say="You tell it how you&#x27;d like to be talked to."><span class="lbl"><code>&quot;new rule: text me like a gen alpha kid would&quot;</code></span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="3" data-say="Every step starts by reading MEMORY.md."><span class="lbl"><code>read_memory()</code></span><span class="arr"></span></li>
+<li class="back" data-a="3" data-b="1" data-say="It already has one line from an earlier chat."><span class="lbl"><code>- Talk concisely. No fluff.</code></span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="2" data-say="The memory goes into the prompt, with the conversation."><span class="lbl"><code>NextStep(history, api, memory)</code></span><span class="arr"></span></li>
+<li class="back" data-a="2" data-b="1" data-say="The model picks the new action and writes the whole file again, with one bullet added."><span class="lbl"><code>update_memory { why, memory }</code></span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="3" data-say="memory_step overwrites MEMORY.md, and shows you the diff in the chat."><span class="lbl">write the new file</span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="2" data-say="Next step: the prompt already has the new memory."><span class="lbl"><code>NextStep(...)</code></span><span class="arr"></span></li>
+<li class="back" data-a="2" data-b="1" data-say="So it replies in the new style straight away."><span class="lbl">reply</span><span class="arr"></span></li>
+<li class="back" data-a="1" data-b="0" data-say="Real reply."><span class="lbl"><code>&quot;bet, got u. gen alpha mode on, short n sweet fr. wsg?&quot;</code></span><span class="arr"></span></li>
+<li class="band" data-say=""><span class="lbl">chat 2: a brand-new conversation, empty history</span><span class="arr"></span></li>
+<li class="go" data-a="0" data-b="1" data-say="A new chat knows nothing about chat 1."><span class="lbl"><code>&quot;Compare pikachu and charizard&quot;</code></span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="3" data-say="But MEMORY.md is read on every step of every chat."><span class="lbl"><code>read_memory()</code></span><span class="arr"></span></li>
+<li class="back" data-a="3" data-b="1" data-say="Concise, and gen alpha."><span class="lbl">both bullets</span><span class="arr"></span></li>
+<li class="go" data-a="1" data-b="2" data-say="The model fetches both from PokeAPI, then answers."><span class="lbl"><code>NextStep(history, api, memory)</code></span><span class="arr"></span></li>
+<li class="back" data-a="1" data-b="0" data-say="Real reply, in the remembered style."><span class="lbl"><code>&quot;zard clears fr, wins every stat...&quot;</code></span><span class="arr"></span></li>
 </ol>
-<div class="check"><h4>Checkpoint: step 13</h4><ul>
-  <li>The prompt says what exists. <code>describe</code> says how to call it, when the agent needs it.</li>
-  <li>A tool's <code>///</code> docs are prompt text: put "search first" there, not in the system prompt.</li>
-  <li>Things that aren't BAML functions, like an HTTP API, need a written declaration to be found.</li>
-</ul><p class="q">Pause here for questions.</p></div>
-<figure class="grow" data-from="13" data-upto="13" data-hot="search" data-path="a request: loop search sandbox mail | the agent's own code"><div class="diagram"></div><figcaption>The system after section 13. The model looks up what it needs, then its code calls it.</figcaption></figure>
+</div>
+<figcaption>How MEMORY.md carries from one chat to the next. The file is read on every step, so a change applies straight away.</figcaption>
+</figure>
+<p>The new action carries the whole file. Rewriting it each time, instead of appending, lets the model drop a rule you take back, like the gen alpha one above:</p>
+<x-code file="baml_src/agent/memory.baml" hl="3-9,18-20">
+const MEMORY_FILE = "MEMORY.md";
 
-<h2 id="summary"><span class="num">14</span>Summary</h2>
-<h3 id="architecture"><span class="num">14.1</span>What we built</h3>
-<p>One BAML program. It starts with one HTTP tool, writes code to answer questions, keeps the code worth keeping as tools, fixes them when they break, asks before it does anything risky, remembers how you like to be talked to, uses API keys without ever seeing them, and looks up what it can call.</p>
-<figure class="grow" data-from="14" data-upto="13" data-hot=""><div class="diagram"></div><figcaption>Everything we built, step by step: the loop, tools, code mode, traces, the tool registry, saved chats, self-repair, approvals, memory, secrets and search. All of it runs in one <code>baml run main</code>.</figcaption></figure>
+class UpdateMemory {
+    kind: "update_memory",
+    why: string @description("One short sentence: what changed"),
+    memory: string @description(
+        "The whole new MEMORY.md: a short Markdown bullet list. Keep what still holds, drop what the user takes back.",
+    ),
+}
+
+function read_memory() -> string {
+    if (!baml.fs.exists(MEMORY_FILE)) {
+        return "";
+    }
+    baml.fs.read(MEMORY_FILE)
+}
+
+function memory_step(id: string, update: UpdateMemory, emit: (UiEvent) -> void) -> ResultTurn {
+    let before = read_memory();
+    baml.fs.write(MEMORY_FILE, update.memory);
+    emit(MemoryUpdated { kind: "memory", id: id, why: update.why, before: before, after: update.memory });
+    ResultTurn { kind: "result", ok: true, output: "saved MEMORY.md" }
+}
+</x-code>
+<p>Add it to the union, and to the loop's <code>match</code>:</p>
+<x-code file="baml_src/agent/agent.baml (excerpt)" hl="1,3,7">
+type Action = RunCode | CreateTool | UpdateMemory | Reply;
+
+let action = NextStep(history, prompt_api(tools), read_memory()).action;
+let result = match (action) {
+    let reply: Reply => { ... },
+    let code: RunCode => { ... },
+    let update: UpdateMemory => memory_step(id, update, emit),
+    let create: CreateTool => { ... },
+};
+</x-code>
+<p>Then tell the model when to use it, and show it the file:</p>
+<x-code file="baml_src/agent/agent_prompt.baml (excerpt)" hl="1-4,8">
+update_memory: rewrite MEMORY.md, your notes about the user that every chat starts
+  with. Use it when the user tells you how to talk to them, a preference, or a fact
+  to keep ("remember...", "from now on..."), or asks you to forget something. Write
+  the whole file as short bullets: keep what still holds, drop what they take back.
+
+MEMORY.md, what you remember about this user. Follow it in every reply:
+
+${if (memory.trim() == "") { "(empty)" } else { memory }}
+</x-code>
+<p>Notice that <code>read_memory()</code> runs on every step, not once per chat. That's why the gen alpha reply came right after the update, in the same turn.</p>
+
+<h3 id="memory-try"><span class="num">14.3</span>Try it</h3>
+<ol class="steps">
+  <li>Run <code>baml run main</code> and open the <b>Memory</b> tab in the right-hand panel.</li>
+  <li>Tell it how you'd like to be talked to. A card shows the change to <code>MEMORY.md</code>, and the tab updates.</li>
+  <li>Open <code>MEMORY.md</code> in your editor. It's a plain file in the project folder, so you can edit it by hand too.</li>
+  <li>Start a new chat and ask anything. Then take a rule back ("forget the ...") and watch it disappear from the file.</li>
+</ol>
+<div class="call"><b>Note</b><p>Anything in <code>MEMORY.md</code> goes into every prompt, so keep it short. The prompt asks for short bullets, and rewriting the whole file means old rules get cleaned up instead of piling up.</p></div>
+
+<figure class="grow" data-from="14" data-upto="14" data-hot="loop model"><div class="diagram"></div><figcaption>The system after section 14. <code>MEMORY.md</code> goes into every prompt, and the agent rewrites it when you tell it something to keep.</figcaption></figure>
+
+<h2 id="summary"><span class="num">15</span>Summary</h2>
+<h3 id="architecture"><span class="num">15.1</span>What we built</h3>
+<p>One BAML program. It starts with one HTTP tool, writes code to answer questions, keeps the code worth keeping as tools, looks up what it can call, fixes its tools when they break, asks before it does anything risky, uses API keys without ever seeing them, and remembers how you like to be talked to.</p>
+<figure class="grow" data-from="15" data-upto="14" data-hot=""><div class="diagram"></div><figcaption>Everything we built, step by step: the loop, tools, code mode, traces, the tool registry, search, the dashboard, saved chats, self-repair, approvals, secrets and memory. All of it runs in one <code>baml run main</code>.</figcaption></figure>
 <div class="scroll"><table>
 <thead><tr><th>File</th><th>What it holds</th></tr></thead>
 <tbody>
 <tr><td><code>baml_src/server/server.baml</code></td><td>HTTP routes: the page, <code>/api/chat</code>, tools, chats</td></tr>
+<tr><td><code>baml_src/server/dashboard.baml</code></td><td>The local dashboard preview at <code>/dashboard</code></td></tr>
 <tr><td><code>baml_src/agent/agent.baml</code></td><td>The agent loop and the conversation types</td></tr>
 <tr><td><code>baml_src/agent/agent_prompt.baml</code></td><td><code>NextStep</code>, the AI function that picks each action</td></tr>
 <tr><td><code>baml_src/agent/sandbox.baml</code></td><td>Compiles and runs the model's code</td></tr>
@@ -2334,7 +2535,7 @@ function run() -> string {
 <tr><td><code>dashboards/agent.html</code></td><td>The Boundary Cloud dashboard</td></tr>
 </tbody></table></div>
 
-<h3 id="known-issues"><span class="num">14.2</span>Known issues</h3>
+<h3 id="known-issues"><span class="num">15.2</span>Known issues</h3>
 <p>These apply to toolchain 0.27.0. The workshop code works around each one.</p>
 <div class="scroll"><table>
 <thead><tr><th>Issue</th><th>Workaround</th></tr></thead>
@@ -2428,6 +2629,8 @@ const players = {
   wf: () => { const w = document.getElementById("wf"); w.classList.remove("done"); reveal(w, [...w.querySelectorAll(".wf-bar")], 450); },
   pair: () => { const p = document.getElementById("pair"); const li = [...p.querySelectorAll("[data-r]")]; reveal(p, li.sort((x, y) => x.dataset.r - y.dataset.r), 380); },
   mirror: () => { const m = document.getElementById("mirror"); reveal(m, [...m.querySelectorAll(".val")], 650); },
+  "pair-search": () => { const p = document.getElementById("pair-search"); const li = [...p.querySelectorAll("[data-r]")]; reveal(p, li.sort((x, y) => x.dataset.r - y.dataset.r), 380); },
+  catalog: () => { const c = document.getElementById("catalog"); reveal(c, [...c.querySelectorAll("[data-r]")].sort((x, y) => x.dataset.r - y.dataset.r), 600); },
 };
 /* sequence diagrams */
 function seqRows(el) { return [...el.querySelectorAll(".seq-rows > li")].filter((li) => !li.hidden); }
@@ -2594,7 +2797,7 @@ if (!reduce && "IntersectionObserver" in window) {
       else if (el.id === "ring-bar") cycleRings();
     });
   }, { rootMargin: "0px 0px 10% 0px", threshold: 0.15 });
-  document.querySelectorAll("[data-term], #hero, #tape, #lanes, #loop, #wf, #pair, #mirror, #arch, #ring-bar, .transcript, .seq").forEach((el) => auto.observe(el));
+  document.querySelectorAll("[data-term], #hero, #tape, #lanes, #loop, #wf, #pair, #pair-search, #catalog, #mirror, #arch, #ring-bar, .transcript, .seq").forEach((el) => auto.observe(el));
 } else {
   document.getElementById("wf").classList.add("done");
   document.getElementById("mirror").classList.remove("run");
@@ -2643,15 +2846,16 @@ const ARCH = [
   "An AI function: the model replies.",
   "One HTTP tool, so the model can reach public APIs.",
   "Our own agent loop, choosing between actions.",
-  "Code mode: the model writes programs we compile and run.",
-  "Spans and a dashboard in Boundary Cloud.",
-  "Saved tools, listed with reflection.",
-  "Chats saved to disk, so they survive a restart.",
-  "A fake mail API with a switch that changes it; the agent repairs its tool.",
-  "Approvals: risky tools wait for your OK.",
-  "Memory: a MEMORY.md the agent rewrites, read on every step.",
-  "Secrets: API keys the code asks for by name. The model never sees a value.",
+  "Code mode: the model writes programs we compile and run, with a timeout.",
+  "Spans in Boundary Cloud, queried with SQL.",
+  "Saved tools, listed with reflection. And a fake mail API to play with.",
   "Search and describe: the agent looks tools and APIs up instead of reading them all.",
+  "A dashboard of our own, with a trace page that hides the plumbing.",
+  "Chats saved to disk, so they survive a restart. The UI shows each step as it happens.",
+  "The mail API changes; the agent repairs its tool.",
+  "Approvals: risky tools wait for your OK.",
+  "Secrets: API keys the code asks for by name. The model never sees a value.",
+  "Memory: a MEMORY.md the agent rewrites, read on every step.",
 ];
 const arch = document.getElementById("arch");
 const archBar = document.getElementById("arch-bar");
@@ -2701,7 +2905,7 @@ reserve(archRead, ARCH.map((text, i) => () => {
 showArch(ARCH.length);
 
 /* the system so far: a copy of the overview at the end of each section, new parts in green */
-const SOFAR = ["chat UI", "model", "HTTP tool", "agent loop", "code mode", "traces", "tool registry", "saved chats", "self-repair", "approvals", "memory", "secrets", "search"];
+const SOFAR = ["chat UI", "model", "HTTP tool", "agent loop", "code mode", "traces", "tool registry", "search", "dashboard", "saved chats", "self-repair", "approvals", "secrets", "memory"];
 const growing = [];
 document.querySelectorAll("figure.grow").forEach((fig) => {
   const upto = Number(fig.dataset.upto);
