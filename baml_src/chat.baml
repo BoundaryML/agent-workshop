@@ -14,7 +14,13 @@ function respond(
     //# A step paused for approval: this request's answer becomes its result
     if let pending: PendingApproval = chat.pending {
         chat.pending = null;
-        chat.turns.push(resolve_approval(pending, approval == "approve", emit));
+        match (resolve_approval(pending, approval == "approve", emit)) {
+            let again: PendingApproval => {
+                chat.pending = again;
+                return;
+            },
+            let result: ResultTurn => chat.turns.push(result),
+        }
     }
     if (message != "") {
         chat.turns.push(UserTurn {
@@ -33,13 +39,20 @@ function chat_view(id: string) -> ChatView? {
         // A paused step shows as its approval request, not as code that never finished.
         if let pending: PendingApproval = chat.pending {
             events = events.slice(0, events.length() - 1);
-            events.push(ApprovalRequested {
-                kind: "approval",
-                id: pending.id,
-                why: pending.code.why,
-                code: pending.code.code,
-                tools: pending.tools,
-            });
+            let secrets = pending.secrets ?? [];
+            if (secrets.length() > 0) {
+                events.push(
+                    secret_request(pending.id, pending.code, secrets, Secrets.load()),
+                );
+            } else {
+                events.push(ApprovalRequested {
+                    kind: "approval",
+                    id: pending.id,
+                    why: pending.code.why,
+                    code: pending.code.code,
+                    tools: pending.tools,
+                });
+            }
         }
         ChatView {
             id: chat.id,

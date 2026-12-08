@@ -141,7 +141,6 @@ function tool_step(id: string, create: CreateTool, emit: (UiEvent) -> void) -> R
 function run_agent(history: Turn[], emit: (UiEvent) -> void) -> PendingApproval? {
     //# Load the tools the agent has saved so far, and which ones need approval
     let tools = Toolbox.load();
-    let approvals = Approvals.load();
     for (let step in baml.iter.Range.new(1, MAX_STEPS + 1)) {
         //# Ask the model for the next action
         emit(Status {
@@ -164,21 +163,9 @@ function run_agent(history: Turn[], emit: (UiEvent) -> void) -> PendingApproval?
                 return null;
             },
             let code: RunCode => {
-                //# Pause before code that calls a tool needing approval
-                let gated = needs_approval(code.code, tools, approvals);
-                if (gated.length() > 0) {
-                    emit(ApprovalRequested {
-                        kind: "approval",
-                        id: id,
-                        why: code.why,
-                        code: code.code,
-                        tools: gated,
-                    });
-                    return PendingApproval {
-                        id: id,
-                        code: code,
-                        tools: gated,
-                    };
+                //# Pause before code that needs the user: a tool to approve, or a secret
+                if let pending: PendingApproval = gate(id, code, tools, false, [], emit) {
+                    return pending;
                 }
                 code_step(id, code, tools, emit)
             },

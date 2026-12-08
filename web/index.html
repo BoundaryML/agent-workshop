@@ -131,6 +131,20 @@
   .ask-first { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); cursor: pointer; }
   .ask-first input { accent-color: var(--yellow-t); }
   .tool.gated { background: var(--yellow); border-color: var(--yellow-b); }
+  .keys { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: center; }
+  .keys .key { font: 500 12.5px/1.3 var(--mono); color: var(--fg); }
+  .field { font: 13px/1.3 var(--mono); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--bg); color: var(--fg); min-width: 0; }
+  .field:focus { outline: none; border-color: var(--accent); }
+  .edit { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; color: var(--muted); }
+  .edit:hover { border-color: var(--accent); color: var(--accent); }
+  .replace { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; }
+  .replace[hidden] { display: none; }
+  .replace button { border: 1px solid var(--fg); background: var(--fg); color: #fff; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 500; }
+  .replace .err { grid-column: 1 / -1; color: var(--bad); font-size: 12px; }
+  .replace .err:empty { display: none; }
+  .secret-add { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .secret-add button { justify-self: start; border: 1px solid var(--fg); background: var(--fg); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 500; }
+  .secret-add .err { color: var(--bad); font-size: 12.5px; }
   @media (max-width: 1100px) { .app { grid-template-columns: 1fr; } aside, .right { display: none; } }
 </style>
 </head>
@@ -160,9 +174,11 @@
   <div class="right">
     <div class="tabs">
       <button class="tab on" data-pane="tools">Tools</button>
+      <button class="tab" data-pane="secrets">Secrets</button>
       <button class="tab" data-pane="activity">Activity</button>
     </div>
     <div class="pane on" id="pane-tools"></div>
+    <div class="pane" id="pane-secrets"></div>
     <div class="pane" id="pane-activity"></div>
     <div class="mail" id="mail">
       <div class="section">Mail server</div>
@@ -354,6 +370,69 @@ function render(ev) {
       activity("approval", ev.tools.join(", "));
       break;
     }
+    case "secret": {
+      // Only the names come from the server. Values go straight back to it, never into the chat.
+      const d = el("details", "card ask");
+      d.open = true;
+      const s = el("summary");
+      const replacing = ev.replacing ?? [];
+      s.appendChild(el("span", "badge ask", replacing.length ? "replace a key" : "needs a key"));
+      s.appendChild(el("span", "title", ev.why));
+      const state = el("span", "state", "waiting for you");
+      s.appendChild(state);
+      d.appendChild(s);
+      const body = el("div", "body");
+      body.appendChild(el("div", "label", replacing.length ? "The saved value didn't work. Enter a new one" : "This code needs"));
+      const keys = el("div", "keys");
+      const inputs = ev.names.map((name) => {
+        const input = el("input", "field");
+        input.type = "password";
+        input.autocomplete = "off";
+        input.placeholder = replacing.includes(name) ? "paste the new value" : "paste the value";
+        keys.append(el("span", "key", name), input);
+        return [name, input];
+      });
+      body.appendChild(keys);
+      body.appendChild(el("div", "hint", "Saved on the server. The agent's code reads it with host.secret(...); the model only ever sees the name."));
+      body.appendChild(el("div", "label", "BAML"));
+      body.appendChild(codeBlock(ev.code, "typescript"));
+      const choices = el("div", "choices");
+      const yes = el("button", "yes", "Save and continue");
+      const no = el("button", "no", "Cancel");
+      yes.onclick = async () => {
+        if (busy) return;
+        const empty = inputs.find(([, i]) => !i.value.trim());
+        if (empty) { empty[1].focus(); return; }
+        yes.disabled = no.disabled = true;
+        try {
+          for (const [name, input] of inputs) await saveSecret(name, input.value.trim());
+        } catch (e) {
+          yes.disabled = no.disabled = false;
+          state.textContent = String(e.message || e);
+          state.className = "state fail";
+          return;
+        }
+        for (const [, input] of inputs) { input.value = ""; input.disabled = true; }
+        state.textContent = "saved";
+        state.className = "state ok";
+        send("", "approve", `Saved ${ev.names.join(", ")}`);
+      };
+      no.onclick = () => {
+        if (busy) return;
+        yes.disabled = no.disabled = true;
+        state.textContent = "cancelled";
+        state.className = "state fail";
+        send("", "deny", "Cancelled");
+      };
+      choices.append(yes, no);
+      body.appendChild(choices);
+      d.appendChild(body);
+      $("log").appendChild(d);
+      setBusy(false, "waiting for a key");
+      activity("secret", ev.names.join(", "));
+      inputs[0]?.[1].focus();
+      break;
+    }
     case "tool_saved": {
       const d = el("details", "card");
       const s = el("summary");
@@ -382,8 +461,8 @@ function compactArgs(args) {
   return Object.entries(args).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ");
 }
 
-// `approval` answers a step that is waiting for approval: "approve" or "deny".
-async function send(text, approval) {
+// `approval` answers a step that is waiting for the user: "approve" or "deny".
+async function send(text, approval, note) {
   text = (text ?? $("input").value).trim();
   if ((!text && !approval) || busy) return;
   if (text) {
@@ -392,7 +471,7 @@ async function send(text, approval) {
     render({ kind: "user", text });
   } else {
     clearEmpty();
-    $("log").appendChild(el("div", "msg user decision", approval === "approve" ? "Approved" : "Denied"));
+    $("log").appendChild(el("div", "msg user decision", note ?? (approval === "approve" ? "Approved" : "Denied")));
   }
   if ($("title").textContent === "New chat") $("title").textContent = text.slice(0, 60);
   setBusy(true, "sending");
@@ -433,6 +512,76 @@ async function getJson(url) {
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(await res.text());
   return res.json();
+}
+
+async function saveSecret(name, value) {
+  const res = await fetch(`/api/secrets/${encodeURIComponent(name)}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  loadSecrets();
+}
+
+// Names only: the server never sends a value back.
+async function loadSecrets() {
+  const pane = $("pane-secrets");
+  let names = [];
+  try { names = await getJson("/api/secrets"); } catch {}
+  pane.innerHTML = "";
+  pane.appendChild(el("div", "hint", "API keys for the agent's code. Values stay on the server in .data/secrets.json; the model and this page only see the names."));
+  for (const name of names) {
+    const card = el("div", "tool");
+    const head = el("div", "head");
+    head.appendChild(el("span", "name", name));
+    head.appendChild(el("span", "tag", "set"));
+    const edit = el("button", "edit", "Replace");
+    head.appendChild(edit);
+    const del = el("button", "del", "x");
+    del.title = "Delete secret";
+    del.onclick = async () => {
+      await fetch(`/api/secrets/${encodeURIComponent(name)}`, { method: "DELETE" });
+      loadSecrets();
+    };
+    head.appendChild(del);
+    card.appendChild(head);
+    card.appendChild(el("div", "sig", `host.secret("${name}")`));
+    // Replace: a new value overwrites the old one. The old one is never shown.
+    const row = el("div", "replace");
+    row.hidden = true;
+    const input = el("input", "field");
+    input.type = "password";
+    input.autocomplete = "off";
+    input.placeholder = "new value";
+    const save = el("button", "", "Save");
+    const err = el("div", "err");
+    const submit = async () => {
+      if (!input.value) { input.focus(); return; }
+      try { await saveSecret(name, input.value); } catch (e) { err.textContent = String(e.message || e); }
+    };
+    save.onclick = submit;
+    input.onkeydown = (e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { row.hidden = true; input.value = ""; } };
+    row.append(input, save, err);
+    card.appendChild(row);
+    edit.onclick = () => { row.hidden = !row.hidden; if (!row.hidden) input.focus(); else input.value = ""; };
+    pane.appendChild(card);
+  }
+  const form = el("div", "secret-add");
+  const name = el("input", "field");
+  name.placeholder = "NAME, like EXA_API_KEY";
+  const value = el("input", "field");
+  value.type = "password";
+  value.autocomplete = "off";
+  value.placeholder = "value";
+  const add = el("button", "", "Add secret");
+  const err = el("div", "err");
+  add.onclick = async () => {
+    if (!name.value.trim() || !value.value) return;
+    try { await saveSecret(name.value.trim(), value.value); } catch (e) { err.textContent = String(e.message || e); }
+  };
+  form.append(el("div", "label", "Add a secret"), name, value, add, err);
+  pane.appendChild(form);
 }
 
 async function loadTools() {
@@ -556,6 +705,7 @@ showEmpty();
 loadChats();
 loadTools();
 loadMail();
+loadSecrets();
 </script>
 </body>
 </html>
