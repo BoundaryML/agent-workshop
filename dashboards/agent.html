@@ -9,47 +9,92 @@
   Update: baml cloud dashboards update <id> --file dashboards/agent.html
   Boundary Cloud defines `boundary.query(sql)` before this script runs.
 -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; }
-  .wrap { padding: 20px 24px; display: grid; gap: 20px; }
-  h1 { font-size: 18px; margin: 0; }
-  h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
-  .sub { color: var(--muted); margin-top: 4px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-  .tile .v { font-size: 26px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .tile .k { color: var(--muted); font-size: 12px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow: auto; }
-  .row2 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
-  .bar { display: grid; grid-template-columns: 110px 1fr 40px; gap: 10px; align-items: center; margin: 8px 0; }
-  .bar .track { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
-  .bar .fill { height: 100%; background: var(--accent); }
-  .bar .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; }
-  tr.click { cursor: pointer; }
-  tr.click:hover td { background: var(--bg); }
-  pre { margin: 0; max-width: 520px; max-height: 140px; overflow: auto; white-space: pre-wrap; font-size: 12px; }
-  .ok { color: var(--accent); } .bad { color: var(--bad); }
-  .msg { color: var(--muted); padding: 8px 0; }
-  .err { color: var(--bad); white-space: pre-wrap; }
-  @media (max-width: 800px) { .row2 { grid-template-columns: 1fr; } }
+/* The workshop look (AGENTS.md, "UI styling"): light, editorial, quiet. */
+:root{color-scheme:light;
+--bg:#FFFFFF;--panel:#F9F9F9;--raised:#F5F5F4;--rule:#E6E6E4;--node:#D4D4D2;--edge:#BDBDBB;
+--ink:#1E1E1E;--body:#282828;--muted:#6B6866;--faint:#969696;--accent:#6D2EA3;
+--blue:#E3F2FB;--blue-b:#83C8F0;--blue-t:#15577A;
+--lime:#F1F8DC;--lime-b:#B9D96A;--lime-t:#4D6414;
+--yellow:#FDF2C7;--yellow-b:#E9C85A;--yellow-t:#5A4300;
+--code-bg:#F3F3F2;--ok:#3E7A2E;--bad:#C0321F;
+--serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+--sans:"Geist",-apple-system,"Segoe UI",system-ui,sans-serif;
+--mono:"Geist Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+.page{max-width:1120px;margin:0 auto;padding:48px 32px 96px}
+h1,h2{font-family:var(--serif);color:var(--ink);font-weight:600;letter-spacing:-.01em;line-height:1.2;margin:0}
+h1{font-size:36px;font-weight:500}
+h2{font-size:22px;margin:0 0 14px}
+section{margin-top:72px}
+.lede{color:var(--muted);font-size:17px;max-width:640px;margin:10px 0 0}
+
+/* stat tiles: one number, one label, one quiet note */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:36px}
+.stat{border:1px solid var(--rule);border-radius:10px;padding:16px 18px;background:var(--bg)}
+.stat .k{font:500 11px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.stat .v{font:500 30px/1.1 var(--sans);color:var(--ink);margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.stat .d{font-size:13px;color:var(--muted)}
+.stat .d b{color:var(--ok);font-weight:500}
+
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:28px}
+.panel{border:1px solid var(--rule);border-radius:12px;background:var(--panel);padding:20px 24px}
+
+/* horizontal bars: grey, the busiest one in the accent */
+.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 36px;gap:12px;align-items:center;margin:10px 0;font-size:14px}
+.bar code{justify-self:start}
+.bar .track{height:8px;border-radius:999px;background:var(--rule);overflow:hidden}
+.bar .fill{height:100%;border-radius:999px;background:var(--edge)}
+.bar:first-child .fill{background:var(--accent)}
+.bar .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+
+/* tables: no vertical lines, small uppercase headers, tabular numbers, status pills */
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font:500 11px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums;vertical-align:top}
+td.when,td.num{white-space:nowrap;color:var(--muted)}
+td.num,th.num{text-align:right}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--raised)}
+code{font:.86em var(--mono);background:var(--code-bg);padding:1px 5px;border-radius:4px;color:var(--ink)}
+.chat{font:12.5px var(--mono);color:var(--muted);white-space:nowrap}
+pre{margin:0;max-width:520px;max-height:150px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.5 var(--mono);color:var(--body);background:var(--code-bg);border-radius:8px;padding:8px 10px}
+pre.bad{color:var(--bad)}
+.pill{display:inline-block;font:500 11.5px/18px var(--sans);padding:0 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--lime);color:var(--lime-t)}
+.pill.fail{background:#FDECEA;color:var(--bad)}
+.msg{color:var(--muted);font-size:14px;padding:6px 0}
+.err{color:var(--bad);font-size:13px;white-space:pre-wrap}
+.foot{margin-top:12px;font-size:13px;color:var(--faint)}
+@media (max-width:820px){.two{grid-template-columns:1fr}.page{padding:32px 18px 64px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div>
-    <h1>Agent activity</h1>
-    <div class="sub">What the self-improving agent did: chats, model calls, code it ran, tools it learned.</div>
-  </div>
-  <div class="tiles" id="tiles"><div class="msg">Loading...</div></div>
-  <div class="row2">
-    <div class="panel"><h2>Actions the model chose</h2><div id="actions" class="msg">Loading...</div></div>
-    <div class="panel"><h2>Chats</h2><div id="chats" class="msg">Loading...</div></div>
-  </div>
-  <div class="panel"><h2>Tools the agent saved</h2><div id="tools" class="msg">Loading...</div></div>
-  <div class="panel"><h2>Code the agent ran</h2><div id="runs" class="msg">Loading...</div></div>
+<div class="page">
+  <h1>Agent activity</h1>
+  <p class="lede">What the self-improving agent did: chats, model calls, the code it ran, and the tools it saved.</p>
+  <div class="stats" id="tiles"><div class="msg">Loading...</div></div>
+
+  <section class="two">
+    <div><h2>Actions the model chose</h2><div class="panel"><div id="actions" class="msg">Loading...</div></div></div>
+    <div><h2>Chats</h2><div class="scroll" id="chats"><div class="msg">Loading...</div></div></div>
+  </section>
+
+  <section>
+    <h2>Tools the agent saved</h2>
+    <div class="scroll" id="tools"><div class="msg">Loading...</div></div>
+    <p class="foot">Click a row to open its span.</p>
+  </section>
+
+  <section>
+    <h2>Code the agent ran</h2>
+    <div class="scroll" id="runs"><div class="msg">Loading...</div></div>
+  </section>
 </div>
 <script>
 const SQL = {
@@ -104,32 +149,32 @@ async function section(id, sql, draw) {
   const box = document.getElementById(id);
   try {
     const { rows } = await boundary.query(sql);
-    box.className = "";
+    box.className = box.id === "tiles" ? "stats" : "scroll";
     box.textContent = "";
     if (!rows.length) {
-      box.className = "msg";
-      box.textContent = "Nothing yet. Chat with the agent, then refresh.";
+      box.appendChild(el("div", "msg", "Nothing yet. Chat with the agent, then refresh."));
       return;
     }
     draw(box, rows);
   } catch (e) {
-    box.className = "err";
-    box.textContent = String(e.message || e);
+    box.textContent = "";
+    box.appendChild(el("div", "err", String(e.message || e)));
   }
 }
 
-function table(box, headers, rows, cells, onClick) {
+// `classes` styles each column: "when", "num", or "".
+function table(box, headers, classes, rows, cells, onClick) {
   const t = el("table");
   const head = el("tr");
-  for (const h of headers) head.appendChild(el("th", "", h));
+  headers.forEach((h, i) => head.appendChild(el("th", classes[i] === "num" ? "num" : "", h)));
   t.appendChild(head);
   for (const r of rows) {
     const tr = el("tr", onClick ? "click" : "");
-    for (const c of cells(r)) {
-      const td = el("td");
+    cells(r).forEach((c, i) => {
+      const td = el("td", classes[i] || "");
       if (c instanceof Node) td.appendChild(c); else td.textContent = str(c);
       tr.appendChild(td);
-    }
+    });
     if (onClick) tr.onclick = () => onClick(r);
     t.appendChild(tr);
   }
@@ -137,21 +182,29 @@ function table(box, headers, rows, cells, onClick) {
 }
 
 function status(s) {
-  return el("span", s === "return" ? "ok" : "bad", s === "return" ? "ok" : s);
+  return el("span", s === "return" ? "pill ok" : "pill fail", s === "return" ? "ok" : s);
+}
+
+function chat(id) {
+  return el("span", "chat", str(id).slice(0, 8));
 }
 
 section("tiles", SQL.tiles, (box, [r]) => {
-  box.className = "tiles";
-  const rate = r.code_runs ? Math.round((100 * r.code_ok) / r.code_runs) + "%" : "-";
+  const n = (v) => Number(v ?? 0);
+  const rate = n(r.code_runs) ? Math.round((100 * n(r.code_ok)) / n(r.code_runs)) + "% ran without an error" : "none yet";
+  const perTurn = n(r.turns) ? (n(r.model_calls) / n(r.turns)).toFixed(1) + " per turn" : "";
   const tiles = [
-    ["Chats", r.chats], ["Turns", r.turns], ["Model calls", r.model_calls],
-    ["Code runs", r.code_runs], ["Code success", rate], ["Tools learned", r.tools_saved],
-    ["Avg turn", r.avg_turn_s ? Number(r.avg_turn_s).toFixed(1) + "s" : "-"],
+    ["Chats", n(r.chats), ""],
+    ["Turns", n(r.turns), r.avg_turn_s ? `${Number(r.avg_turn_s).toFixed(1)} s on average` : ""],
+    ["Model calls", n(r.model_calls), perTurn],
+    ["Code runs", n(r.code_runs), rate],
+    ["Tools saved", n(r.tools_saved), ""],
   ];
-  for (const [k, v] of tiles) {
-    const t = el("div", "tile");
+  for (const [k, v, d] of tiles) {
+    const t = el("div", "stat");
     t.appendChild(el("div", "k", k));
-    t.appendChild(el("div", "v", str(v ?? 0)));
+    t.appendChild(el("div", "v", String(v)));
+    t.appendChild(el("div", "d", d || "\u00a0"));
     box.appendChild(t);
   }
 });
@@ -160,7 +213,7 @@ section("actions", SQL.actions, (box, rows) => {
   const max = Math.max(...rows.map((r) => Number(r.n)));
   for (const r of rows) {
     const b = el("div", "bar");
-    b.appendChild(el("span", "", str(r.action)));
+    b.appendChild(el("code", "", str(r.action)));
     const track = el("div", "track");
     const fill = el("div", "fill");
     fill.style.width = `${(100 * Number(r.n)) / max}%`;
@@ -172,17 +225,17 @@ section("actions", SQL.actions, (box, rows) => {
 });
 
 section("chats", SQL.chats, (box, rows) =>
-  table(box, ["Chat", "Last active", "Turns", "Code runs"], rows,
-    (r) => [r.chat, when(r.last), r.turns, r.code_runs]));
+  table(box, ["Chat", "Last active", "Turns", "Code runs"], ["", "when", "num", "num"], rows,
+    (r) => [chat(r.chat), when(r.last), r.turns, r.code_runs]));
 
 section("tools", SQL.tools, (box, rows) =>
-  table(box, ["When", "Tool", "Status", "Source"], rows,
-    (r) => [when(r.start_time), r.name, status(r.status), el("pre", "", str(r.error || r.code))],
+  table(box, ["When", "Tool", "Status", "Source"], ["when", "", "", ""], rows,
+    (r) => [when(r.start_time), el("code", "", str(r.name)), status(r.status), el("pre", r.error ? "bad" : "", str(r.error || r.code))],
     (r) => boundary.openSpan(r.span_id)));
 
 section("runs", SQL.runs, (box, rows) =>
-  table(box, ["When", "Chat", "Status", "ms", "Source", "Result"], rows,
-    (r) => [when(r.start_time), r.chat, status(r.status), Math.round(r.ms),
+  table(box, ["When", "Chat", "Status", "ms", "Source", "Result"], ["when", "", "", "num", "", ""], rows,
+    (r) => [when(r.start_time), chat(r.chat), status(r.status), Math.round(r.ms),
       el("pre", "", str(r.source)), el("pre", r.error ? "bad" : "", str(r.error || r.output))],
     (r) => boundary.openSpan(r.span_id)));
 </script>
